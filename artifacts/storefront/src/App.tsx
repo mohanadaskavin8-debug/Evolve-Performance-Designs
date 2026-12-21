@@ -34,18 +34,18 @@ function Router() {
         <AnimatePresence mode="wait" onExitComplete={() => window.scrollTo(0, 0)}>
           <motion.div
             key={location}
-            initial={{ opacity: 0, y: 15 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
             className="w-full relative"
           >
-            {/* Red sweep line transition effect */}
+            {/* Neon sweep line on every page change */}
             <motion.div
-              className="fixed top-0 left-0 w-full h-[2px] bg-primary z-[60] shadow-[0_0_15px_rgba(255,0,0,0.8)] pointer-events-none"
+              className="pointer-events-none fixed left-0 top-0 z-[60] h-[3px] w-full bg-gradient-to-r from-sakura via-paper to-aqua shadow-[0_0_16px_rgba(255,79,163,0.8)]"
               initial={{ scaleX: 0, originX: 0 }}
               animate={{ scaleX: [0, 1, 0], originX: [0, 0, 1] }}
-              transition={{ duration: 0.6, ease: "easeInOut" }}
+              transition={{ duration: 0.6, ease: 'easeInOut' }}
             />
             <Switch location={location}>
               <Route path="/" component={Home} />

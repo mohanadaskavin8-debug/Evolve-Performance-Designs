@@ -1,38 +1,48 @@
 import { Link } from 'wouter';
-import { AlertTriangle, ArrowRight } from 'lucide-react';
-import { getProductImage } from '@/lib/utils';
-import { motion } from 'framer-motion';
+import { CATEGORIES } from '@/lib/categories';
+import { KanjiMark } from '@/components/KanjiMark';
+import { RisingText } from '@/components/RisingText';
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-background relative flex items-center justify-center overflow-hidden">
-      <div className="absolute inset-0 opacity-20">
-        <img src={getProductImage('cyberpunk-girl')} alt="Background" className="w-full h-full object-cover" />
-      </div>
-      <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent" />
-      
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="relative z-10 text-center max-w-2xl px-6"
-      >
-        <div className="flex justify-center mb-6">
-          <AlertTriangle className="w-16 h-16 text-primary" />
-        </div>
-        <h1 className="text-7xl md:text-9xl font-display font-bold text-white tracking-[0.2em] mb-4">
+    <section className="relative isolate flex min-h-[70vh] items-center overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            'radial-gradient(600px 400px at 70% 30%, rgba(255,79,163,0.25), transparent 70%), radial-gradient(500px 360px at 20% 90%, rgba(63,230,224,0.15), transparent 70%)',
+        }}
+      />
+      <KanjiMark
+        className="pointer-events-none absolute right-[6%] top-1/2 -z-10 hidden h-[80%] -translate-y-1/2 text-sakura/25 md:block"
+        strokeWidth={6}
+      />
+      <div className="mx-auto w-full max-w-[1440px] px-5 py-16 md:px-12">
+        <p
+          className="font-display text-[120px] leading-none text-transparent md:text-[200px]"
+          style={{ WebkitTextStroke: '2px var(--color-sakura)', filter: 'drop-shadow(0 0 24px rgba(255,79,163,0.5))' }}
+          aria-hidden="true"
+        >
           404
-        </h1>
-        <h2 className="text-2xl md:text-3xl font-mono uppercase tracking-[0.3em] text-primary mb-6">
-          Sector Not Found
-        </h2>
-        <p className="font-mono text-muted-foreground uppercase tracking-widest mb-12">
-          You have drifted out of bounds. The coordinates you entered do not exist in this sector.
         </p>
-        
-        <Link href="/" className="inline-flex bg-white text-black px-10 py-4 font-mono font-bold uppercase tracking-[0.2em] hover:bg-primary hover:text-white transition-colors items-center gap-3 group">
-          Return to Base <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-        </Link>
-      </motion.div>
-    </div>
+        <h1 className="mt-2 font-display text-4xl md:text-6xl">
+          <RisingText lines={['This page got lost.']} stagger={30} />
+        </h1>
+        <p className="fade-in mt-4 max-w-md text-lg text-haze" style={{ animationDelay: '0.4s' }}>
+          The link may be old or mistyped. Here are some good places to go instead.
+        </p>
+        <div className="fade-in mt-8 flex flex-wrap gap-3" style={{ animationDelay: '0.55s' }}>
+          <Link href="/" className="btn btn-primary">
+            Back to home
+          </Link>
+          {CATEGORIES.map((c) => (
+            <Link key={c.slug} href={`/category/${c.slug}`} className="btn btn-ghost">
+              {c.name}
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }

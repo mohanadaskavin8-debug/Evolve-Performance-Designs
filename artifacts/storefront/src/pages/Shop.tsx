@@ -1,111 +1,67 @@
-import { useListShopProducts, useListShopCollections } from '@workspace/api-client-react';
-import { ProductCard } from '@/components/ProductCard';
-import { useLocation } from 'wouter';
-import { useEffect, useState } from 'react';
-import { Link } from 'wouter';
-import { motion } from 'framer-motion';
+import { useLocation, useSearch } from 'wouter';
+import { CATEGORIES, type CategorySlug } from '@/lib/categories';
+import { productsInCategory, useAllProducts } from '@/lib/shop';
+import { PageIntro } from '@/components/PageIntro';
+import { ProductGrid } from '@/components/ProductGrid';
+import { cn } from '@/lib/utils';
+
+type Filter = 'all' | CategorySlug;
 
 export default function Shop() {
-  const [location] = useLocation();
-  const searchParams = new URLSearchParams(window.location.search);
-  const collectionSlug = searchParams.get('collection');
-  
-  const [activeTheme, setActiveTheme] = useState<string | null>(null);
+  const search = useSearch();
+  const [, navigate] = useLocation();
+  const { data, isLoading, isError } = useAllProducts();
+  const all = data?.products ?? [];
 
-  const { data, isLoading } = useListShopProducts({
-    collection: collectionSlug || undefined,
-    limit: 50
-  });
+  const requested = new URLSearchParams(search).get('type');
+  const filter: Filter = CATEGORIES.some((c) => c.slug === requested) ? (requested as CategorySlug) : 'all';
+  const visible = filter === 'all' ? all : productsInCategory(all, filter);
 
-  const { data: collections } = useListShopCollections();
+  const options: { value: Filter; label: string; count: number }[] = [
+    { value: 'all', label: 'All', count: all.length },
+    ...CATEGORIES.map((c) => ({
+      value: c.slug as Filter,
+      label: c.name,
+      count: productsInCategory(all, c.slug).length,
+    })),
+  ];
 
-  // Extract unique themes from all products; theme filtering happens client-side
-  const availableThemes = Array.from(new Set(data?.products.map(p => p.theme).filter(Boolean) as string[]));
-  const visibleProducts = (data?.products ?? []).filter(p => !activeTheme || p.theme === activeTheme);
+  const choose = (value: Filter) =>
+    navigate(value === 'all' ? '/products' : `/products?type=${value}`, { replace: true });
 
   return (
-    <div className="min-h-screen bg-background pt-32 pb-24">
-      <div className="container mx-auto px-6 md:px-12">
-        {/* Header */}
-        <div className="mb-16">
-          <h1 className="text-4xl md:text-5xl font-display font-bold uppercase tracking-[0.2em] text-white mb-6">
-            Armory / {collectionSlug ? collectionSlug.replace('-', ' ') : 'All Gear'}
-          </h1>
-          <div className="w-24 h-1 bg-primary mb-8" />
-          
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-8 border-b border-white/10 pb-8">
-            {/* Collections Nav */}
-            <div className="flex flex-wrap gap-6 font-mono text-sm uppercase tracking-widest">
-              <Link 
-                href="/products" 
-                className={`${!collectionSlug ? 'text-white border-b border-primary pb-1' : 'text-muted-foreground hover:text-white'} transition-colors`}
-              >
-                All Series
-              </Link>
-              {collections?.map(c => (
-                <Link 
-                  key={c.id} 
-                  href={`/products?collection=${c.handle}`}
-                  className={`${collectionSlug === c.handle ? 'text-white border-b border-primary pb-1' : 'text-muted-foreground hover:text-white'} transition-colors`}
-                >
-                  {c.title}
-                </Link>
-              ))}
-            </div>
-
-            {/* Themes Filter (Optional if present) */}
-            {availableThemes.length > 0 && (
-              <div className="flex flex-wrap gap-3">
-                <button 
-                  onClick={() => setActiveTheme(null)}
-                  className={`px-4 py-2 border font-mono text-xs uppercase tracking-widest transition-colors ${!activeTheme ? 'border-primary bg-primary/10 text-white' : 'border-white/20 text-muted-foreground hover:border-white/50'}`}
-                >
-                  All Themes
-                </button>
-                {availableThemes.map(theme => (
-                  <button 
-                    key={theme}
-                    onClick={() => setActiveTheme(theme)}
-                    className={`px-4 py-2 border font-mono text-xs uppercase tracking-widest transition-colors ${activeTheme === theme ? 'border-primary bg-primary/10 text-white' : 'border-white/20 text-muted-foreground hover:border-white/50'}`}
-                  >
-                    {theme}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+    <div>
+      <PageIntro
+        title="All designs"
+        intro="Every strap and wrap in one place. Tap a design to see it up close."
+        crumbs={[['/', 'Home']]}
+      >
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter designs">
+          {options.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => choose(o.value)}
+              aria-pressed={filter === o.value}
+              className={cn(
+                'h-11 rounded-full px-5 font-bold transition-colors',
+                filter === o.value ? 'bg-paper text-night' : 'bg-paper/10 text-paper hover:bg-paper/20',
+              )}
+            >
+              {o.label}
+              {!isLoading && (
+                <span className={cn('ml-2 text-sm', filter === o.value ? 'text-night/60' : 'text-haze')}>
+                  {o.count}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
+      </PageIntro>
 
-        {/* Product List */}
-        {isLoading ? (
-          <div className="flex flex-col gap-12">
-            {[1, 2, 3].map(i => (
-              <div key={i} className="w-full h-[220px] bg-white/5 animate-pulse border border-white/10" />
-            ))}
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-4 gap-y-10 md:gap-12 md:gap-y-16">
-              {visibleProducts.map((product, i) => (
-                <motion.div
-                  key={product.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.1, duration: 0.5 }}
-                >
-                  <ProductCard product={product} />
-                </motion.div>
-              ))}
-            </div>
-
-            {visibleProducts.length === 0 && (
-              <div className="py-32 text-center border border-white/10 bg-black/50 backdrop-blur-sm">
-                <p className="font-mono text-muted-foreground uppercase tracking-widest">No gear available in this sector.</p>
-              </div>
-            )}
-          </>
-        )}
-      </div>
+      <section className="mx-auto max-w-[1440px] px-5 md:px-12">
+        <ProductGrid products={visible} loading={isLoading} error={isError} />
+      </section>
     </div>
   );
 }

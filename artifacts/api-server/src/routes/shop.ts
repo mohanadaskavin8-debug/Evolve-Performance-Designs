@@ -42,9 +42,32 @@ type GqlProductCard = {
   availableForSale: boolean;
   tags: string[];
   featuredImage: GqlImage;
+  images: { nodes: { url: string }[] };
   priceRange: { minVariantPrice: GqlMoney; maxVariantPrice: GqlMoney };
   compareAtPriceRange: { maxVariantPrice: GqlMoney } | null;
+  variants: { nodes: GqlVariant[] };
 };
+
+type GqlVariant = {
+  id: string;
+  title: string;
+  sku: string | null;
+  availableForSale: boolean;
+  price: GqlMoney;
+  compareAtPrice: GqlMoney | null;
+};
+
+function mapVariant(v: GqlVariant) {
+  const compareAt = toCents(v.compareAtPrice?.amount);
+  return {
+    id: v.id,
+    title: v.title,
+    sku: v.sku || null,
+    priceInCents: toCents(v.price.amount),
+    compareAtPriceInCents: compareAt > 0 ? compareAt : null,
+    availableForSale: v.availableForSale,
+  };
+}
 
 function mapProductCard(p: GqlProductCard) {
   const compareAt = toCents(p.compareAtPriceRange?.maxVariantPrice?.amount);
@@ -58,7 +81,10 @@ function mapProductCard(p: GqlProductCard) {
     priceMinInCents: toCents(p.priceRange.minVariantPrice.amount),
     priceMaxInCents: toCents(p.priceRange.maxVariantPrice.amount),
     compareAtPriceInCents: compareAt > 0 ? compareAt : null,
-    imageUrl: p.featuredImage?.url ?? null,
+    imageUrl: p.featuredImage?.url ?? p.images.nodes[0]?.url ?? null,
+    secondaryImageUrl:
+      p.images.nodes.find((img) => img.url !== p.featuredImage?.url)?.url ?? null,
+    variants: p.variants.nodes.map(mapVariant),
     theme: deriveTheme(p.tags),
     tags: p.tags,
     availableForSale: p.availableForSale,
@@ -75,12 +101,23 @@ const PRODUCT_CARD_FRAGMENT = /* GraphQL */ `
     availableForSale
     tags
     featuredImage { url }
+    images(first: 2) { nodes { url } }
     priceRange {
       minVariantPrice { amount }
       maxVariantPrice { amount }
     }
     compareAtPriceRange {
       maxVariantPrice { amount }
+    }
+    variants(first: 20) {
+      nodes {
+        id
+        title
+        sku
+        availableForSale
+        price { amount }
+        compareAtPrice { amount }
+      }
     }
   }
 `;
@@ -262,16 +299,7 @@ router.get("/products/:handle", async (req: Request, res: Response) => {
         featuredImage: GqlImage;
         images: { nodes: { url: string }[] };
         compareAtPriceRange: { maxVariantPrice: GqlMoney } | null;
-        variants: {
-          nodes: {
-            id: string;
-            title: string;
-            sku: string | null;
-            availableForSale: boolean;
-            price: GqlMoney;
-            compareAtPrice: GqlMoney | null;
-          }[];
-        };
+        variants: { nodes: GqlVariant[] };
       } | null;
     }>(
       `query Product($handle: String!) {
@@ -321,20 +349,12 @@ router.get("/products/:handle", async (req: Request, res: Response) => {
       compareAtPriceInCents: compareAt > 0 ? compareAt : null,
       imageUrl: p.featuredImage?.url ?? p.images.nodes[0]?.url ?? null,
       images: p.images.nodes.map((n) => n.url),
-      variants: p.variants.nodes.map((v) => {
-        const variantCompareAt = toCents(v.compareAtPrice?.amount);
-        return {
-          id: v.id,
-          title: v.title,
-          sku: v.sku || null,
-          priceInCents: toCents(v.price.amount),
-          compareAtPriceInCents: variantCompareAt > 0 ? variantCompareAt : null,
-          availableForSale: v.availableForSale,
-          // Quantity inventory requires an additional unauthenticated scope.
-          // The availability flag is sufficient for the storefront controls.
-          quantityAvailable: null,
-        };
-      }),
+      variants: p.variants.nodes.map((v) => ({
+        ...mapVariant(v),
+        // Quantity inventory requires an additional unauthenticated scope.
+        // The availability flag is sufficient for the storefront controls.
+        quantityAvailable: null,
+      })),
       tags: p.tags,
       availableForSale: p.availableForSale,
     });

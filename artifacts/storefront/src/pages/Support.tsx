@@ -1,20 +1,34 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { Link } from 'wouter';
+import { ArrowRight, Clock, Copy, Mail, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { getProductImage } from '@/lib/utils';
 import { SITE } from '@/content/site';
-import { Copy, Mail, MessageSquare } from 'lucide-react';
+import { PageIntro } from '@/components/PageIntro';
 
 /** Builds a mailto: link so the message opens, pre-filled, in the customer's own email app. */
-function buildSupportMailto({ subject, message, orderNumber }: { subject: string; message: string; orderNumber: string }) {
+function buildSupportMailto({
+  subject,
+  message,
+  orderNumber,
+}: {
+  subject: string;
+  message: string;
+  orderNumber: string;
+}) {
   const order = orderNumber.trim();
   const fullSubject = order ? `[Order ${order}] ${subject.trim()}` : subject.trim();
   const body = order ? `Order number: ${order}\n\n${message.trim()}` : message.trim();
   return `mailto:${SITE.supportEmail}?subject=${encodeURIComponent(fullSubject)}&body=${encodeURIComponent(body)}`;
 }
 
+const HELP_LINKS: [href: string, label: string, hint: string][] = [
+  ['/pages/faq', 'Questions and answers', 'Sizing, care, checkout and more'],
+  ['/pages/shipping-policy', 'Shipping', 'Where we ship and how long it takes'],
+  ['/pages/return-policy', 'Returns', 'What to do if something arrives wrong'],
+];
+
 export default function Support() {
   const { toast } = useToast();
-
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [orderNumber, setOrderNumber] = useState('');
@@ -24,129 +38,154 @@ export default function Support() {
     // Fields are kept (not cleared) so the customer can copy them if no email app opens.
     window.location.href = buildSupportMailto({ subject, message, orderNumber });
     toast({
-      title: "Opening Your Email App",
-      description: `Your message is ready — just hit send. If nothing opened, email us at ${SITE.supportEmail}.`,
+      title: 'Opening your email app',
+      description: `Your message is ready, just press send. If nothing opened, email us at ${SITE.supportEmail}.`,
     });
   };
 
   const copyEmail = async () => {
     try {
       await navigator.clipboard.writeText(SITE.supportEmail);
-      toast({ title: "Address Copied", description: SITE.supportEmail });
+      toast({ title: 'Email address copied', description: SITE.supportEmail });
     } catch {
-      toast({ title: "Our Email", description: SITE.supportEmail });
+      toast({ title: 'Our email address', description: SITE.supportEmail });
     }
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header Banner */}
-      <div className="w-full relative h-[40vh] bg-black flex items-center justify-center overflow-hidden">
-        <img 
-          src={getProductImage('desert-war')} 
-          alt="Support Header"
-          className="absolute inset-0 w-full h-full object-cover opacity-50"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
-        <div className="relative z-10 text-center px-4 mt-16">
-          <h1 className="text-4xl md:text-6xl font-display font-bold uppercase tracking-[0.2em] text-white mb-4">
-            Comms Channel
-          </h1>
-          <p className="font-mono text-muted-foreground uppercase tracking-widest max-w-lg mx-auto">
-            Direct line to command. Report issues, request intel, or coordinate returns.
-          </p>
-        </div>
-      </div>
+    <div className="pb-24">
+      <PageIntro
+        title="How can we help?"
+        accent="aqua"
+        intro="Questions about sizing, an order or anything else. Write to us and a real person will get back to you."
+      />
 
-      <div className="container mx-auto px-6 md:px-12 py-20 max-w-5xl">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-16">
-          {/* Form */}
-          <div>
-            <h3 className="font-display font-bold uppercase tracking-widest text-white text-2xl mb-8 flex items-center gap-3">
-              <MessageSquare className="w-6 h-6 text-primary" /> Open Channel
-            </h3>
-            
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div>
-                <label className="block font-mono text-xs uppercase tracking-widest text-muted-foreground mb-3">Order Number (Optional)</label>
-                <input 
-                  type="text" 
-                  value={orderNumber}
-                  onChange={e => setOrderNumber(e.target.value)}
-                  placeholder="EV-XXXXX"
-                  className="w-full bg-black border border-white/20 px-4 py-3 text-white font-mono focus:outline-none focus:border-primary transition-colors"
-                />
-              </div>
-              
-              <div>
-                <label className="block font-mono text-xs uppercase tracking-widest text-muted-foreground mb-3">Subject Designation</label>
-                <input 
-                  type="text" 
-                  value={subject}
-                  onChange={e => setSubject(e.target.value)}
-                  className="w-full bg-black border border-white/20 px-4 py-3 text-white font-mono focus:outline-none focus:border-primary transition-colors"
-                  required
-                />
-              </div>
+      <div className="mx-auto grid max-w-[1440px] gap-8 px-5 md:px-12 lg:grid-cols-12 lg:gap-12">
+        <form onSubmit={handleSubmit} className="rounded-3xl bg-plum p-6 ring-1 ring-paper/10 md:p-10 lg:col-span-7">
+          <h2 className="font-display text-2xl md:text-3xl">Send us a message</h2>
+          <p className="mt-2 text-haze">This opens your own email app with everything filled in.</p>
+          <div className="mt-8 space-y-5">
+            <Field
+              label="Order number"
+              optional
+              value={orderNumber}
+              onChange={setOrderNumber}
+              placeholder="#1001"
+              autoComplete="off"
+            />
+            <Field
+              label="Subject"
+              value={subject}
+              onChange={setSubject}
+              required
+              placeholder="Which size should I get?"
+            />
+            <Field label="Message" value={message} onChange={setMessage} required multiline />
+          </div>
+          <button type="submit" className="btn btn-primary mt-8 w-full sm:w-auto">
+            <Send className="h-5 w-5" aria-hidden="true" /> Write the email
+          </button>
+        </form>
 
-              <div>
-                <label className="block font-mono text-xs uppercase tracking-widest text-muted-foreground mb-3">Transmission</label>
-                <textarea 
-                  value={message}
-                  onChange={e => setMessage(e.target.value)}
-                  rows={6}
-                  className="w-full bg-black border border-white/20 px-4 py-3 text-white font-mono focus:outline-none focus:border-primary transition-colors resize-none"
-                  required
-                />
-              </div>
-
-              <button 
-                type="submit"
-                className="w-full bg-white text-black py-4 font-mono font-bold uppercase tracking-[0.2em] hover:bg-primary hover:text-white transition-all"
+        <div className="flex flex-col gap-5 lg:col-span-5">
+          <div className="rounded-3xl bg-plum/70 p-6 ring-1 ring-paper/10 md:p-8">
+            <h2 className="font-display text-xl">Email us directly</h2>
+            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-night/60 p-3 pl-4">
+              <Mail className="h-5 w-5 shrink-0 text-aqua" aria-hidden="true" />
+              <a href={`mailto:${SITE.supportEmail}`} className="min-w-0 flex-1 break-all font-bold hover:text-aqua">
+                {SITE.supportEmail}
+              </a>
+              <button
+                type="button"
+                onClick={copyEmail}
+                aria-label="Copy email address"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-haze transition-colors hover:bg-aqua/15 hover:text-aqua"
               >
-                Send Transmission
+                <Copy className="h-5 w-5" />
               </button>
-              <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground text-center">
-                Opens your email app with your message ready to send.
-              </p>
-            </form>
+            </div>
+            <p className="mt-4 flex gap-3 text-haze">
+              <Clock className="mt-1 h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
+              <span>We answer Monday to Friday, 9am to 5pm Eastern time, usually within 1 to 2 days.</span>
+            </p>
           </div>
 
-          {/* Info */}
-          <div className="space-y-12">
-            <div className="border border-white/10 bg-white/[0.02] p-8">
-              <h3 className="font-display font-bold uppercase tracking-widest text-white mb-4">Command Post</h3>
-              <p className="font-mono text-sm text-muted-foreground uppercase tracking-widest leading-relaxed mb-6">
-                Our support operatives monitor frequencies Monday through Friday, 0900 - 1700 EST. Expected response time: 24-48 hours.
-              </p>
-              <div className="flex items-center gap-3 font-mono text-xs text-white uppercase tracking-widest">
-                <Mail className="w-4 h-4 text-primary shrink-0" />
-                <a href={`mailto:${SITE.supportEmail}`} className="text-[11px] tracking-wider md:text-xs md:tracking-widest hover:text-primary transition-colors break-all">
-                  {SITE.supportEmail}
-                </a>
-                <button
-                  type="button"
-                  onClick={copyEmail}
-                  aria-label="Copy email address"
-                  className="ml-auto text-muted-foreground hover:text-primary transition-colors"
-                >
-                  <Copy className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="border border-white/10 bg-white/[0.02] p-8">
-              <h3 className="font-display font-bold uppercase tracking-widest text-white mb-4">Intel Resources</h3>
-              <ul className="space-y-4 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-                <li><a href="/pages/faq" className="hover:text-primary transition-colors block">Frequently Asked Questions</a></li>
-                <li><a href="/pages/shipping-policy" className="hover:text-primary transition-colors block">Shipping & Deployment</a></li>
-                <li><a href="/pages/return-policy" className="hover:text-primary transition-colors block">Return Protocols</a></li>
-                <li><a href="/track" className="hover:text-primary transition-colors block">Track Current Ops</a></li>
-              </ul>
-            </div>
-          </div>
+          <nav aria-label="Help pages" className="rounded-3xl bg-plum/70 p-3 ring-1 ring-paper/10">
+            <ul>
+              {HELP_LINKS.map(([href, label, hint]) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    className="group flex items-center gap-4 rounded-2xl p-4 transition-colors hover:bg-paper/5"
+                  >
+                    <span className="flex-1">
+                      <span className="block font-bold group-hover:text-aqua">{label}</span>
+                      <span className="block text-sm text-haze">{hint}</span>
+                    </span>
+                    <ArrowRight
+                      className="h-5 w-5 text-haze transition-transform group-hover:translate-x-1 group-hover:text-aqua"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
       </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  optional,
+  required,
+  multiline,
+  placeholder,
+  autoComplete,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  optional?: boolean;
+  required?: boolean;
+  multiline?: boolean;
+  placeholder?: string;
+  autoComplete?: string;
+}) {
+  const id = useId();
+  const cls =
+    'w-full rounded-2xl bg-night/70 px-4 py-3.5 text-paper ring-1 ring-paper/15 placeholder:text-haze/50 transition-shadow focus:outline-none focus:ring-2 focus:ring-aqua';
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block font-bold">
+        {label} {optional && <span className="font-normal text-haze">(if you have one)</span>}
+      </label>
+      {multiline ? (
+        <textarea
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          rows={6}
+          required={required}
+          placeholder={placeholder}
+          className={`${cls} resize-y`}
+        />
+      ) : (
+        <input
+          id={id}
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          required={required}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          className={cls}
+        />
+      )}
     </div>
   );
 }

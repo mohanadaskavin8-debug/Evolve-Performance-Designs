@@ -46,7 +46,7 @@ const FAQ_HTML = `
   <p>All sales are final. We do not accept returns or exchanges for change of mind, incorrect size selection, or unwanted items. If an item arrives damaged, defective, or incorrect, contact us within 7 days of delivery with your order number and clear photos.</p>
   <h2>What should I do if my item arrives damaged or incorrect?</h2>
   <p>Submit a message through the Support page within 7 days of delivery. Include your order number, a description of the problem, and clear photos of the item and packaging so we can review it.</p>
-  <h2>How can I contact Evolve Performance?</h2>
+  <h2>How can I contact EP Gear?</h2>
   <p>Use the Support page and include your order number when your question concerns an existing order.</p>
 `;
 export const CONTENT_PAGES: Record<string, ContentPageDef> = {
@@ -54,14 +54,14 @@ export const CONTENT_PAGES: Record<string, ContentPageDef> = {
     title: 'Privacy Policy',
     body: `
   <p>Last updated: January 2025</p>
-  <p>Evolve Performance takes your privacy seriously. This policy describes how we collect, use, and protect your personal information when you use our website and services.</p>
+  <p>EP Gear takes your privacy seriously. This policy describes how we collect, use, and protect your personal information when you use our website and services.</p>
 `,
   },
   terms: {
     title: 'Terms of Service',
     body: `
   <p>Last updated: January 2025</p>
-  <p>By accessing or using the Evolve Performance website, you agree to be bound by these Terms of Service.</p>
+  <p>By accessing or using the EP Gear website, you agree to be bound by these Terms of Service.</p>
 `,
   },
   'shipping-policy': {
@@ -75,9 +75,9 @@ export const CONTENT_PAGES: Record<string, ContentPageDef> = {
     body: RETURN_POLICY_HTML,
   },
   about: {
-    title: 'About Evolve Performance',
+    title: 'About EP Gear',
     body: `
-  <p>Evolve Performance was born from a simple idea: your training gear should be as legendary as your favorite characters. We create lifting straps, wristbands, and accessories for athletes who train with purpose and passion.</p>
+  <p>EP Gear was born from a simple idea: your training gear should be as legendary as your favorite characters. We create lifting straps, wristbands, and accessories for athletes who train with purpose and passion.</p>
 `,
   },
   story: {

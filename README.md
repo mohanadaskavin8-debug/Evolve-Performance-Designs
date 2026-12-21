@@ -1,6 +1,6 @@
-# Evolve Performance
+# EP Gear
 
-E-commerce storefront for anime/game-inspired lifting straps. **Shopify is the system of record** — the owner manages products, inventory, orders, discounts and shipping in Shopify Admin; Shopify's hosted checkout handles payment, shipping and taxes. The custom storefront keeps its cinematic design and reads Shopify data server-side.
+E-commerce storefront for **EP Gear**: lifting straps and wrist wraps covered in original anime-inspired art. (The repo keeps its old "Evolve Performance" name; the business is EP Gear.) **Shopify is the system of record** — the owner manages products, inventory, orders, discounts and shipping in Shopify Admin; Shopify's hosted checkout handles payment, shipping and taxes. The custom storefront has its own "Neon night" design and reads Shopify data server-side.
 
 **Hosting:** Vercel (static site + one serverless function). **Development:** Claude Code. There is no database and nothing runs on Replit any more.
 
@@ -31,6 +31,7 @@ E-commerce storefront for anime/game-inspired lifting straps. **Shopify is the s
 - `pnpm --filter @workspace/api-server run test:unit` — API unit tests
 - `pnpm run build:vercel` — the exact production build Vercel runs
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
+- In a Claude Code cloud environment the network proxy adds the Shopify token for you. Start the dev servers with `NODE_USE_ENV_PROXY=1 SHOPIFY_STORE_DOMAIN=ep-23446707.myshopify.com SHOPIFY_STOREFRONT_ACCESS_TOKEN=proxy-injected pnpm dev`. Without `NODE_USE_ENV_PROXY=1` Node's `fetch` skips the proxy and Shopify answers 401.
 - Products only load when `SHOPIFY_STORE_DOMAIN` and `SHOPIFY_STOREFRONT_ACCESS_TOKEN` are set **and** the machine can reach `*.myshopify.com`. In a Claude Code cloud environment that means adding the token as an environment secret and allowing `*.myshopify.com` in the environment's network access. Without them every non-product page still works, but product sections can't load.
 
 ## Stack
@@ -44,8 +45,9 @@ E-commerce storefront for anime/game-inspired lifting straps. **Shopify is the s
 
 ## Where things live
 
-- `artifacts/storefront` — customer storefront: home shows two category panels (Lifting Straps / Wrist Wraps) → `/category/:slug` lists that category's designs → `/products/:handle` product detail; plus all-gear shop, collections, cart, support and content pages
-- `artifacts/storefront/src/content/site.ts` — announcement bar text, business name, support email
+- `artifacts/storefront` — customer storefront: home (hero with stacked product cards, scrolling design rows, perks, "Pick your gear" category signs, newest designs) → `/category/:slug` lists that category's designs → `/products/:handle` product detail; plus all designs (`/products?type=`), collections, cart, support and content pages
+- `artifacts/storefront/src/index.css` — Neon night colours, fonts, buttons and animations (one place to restyle)
+- `artifacts/storefront/src/content/site.ts` — business name, announcement bar text, support email, free-shipping amount for the cart bar, and which products the home page shows (by handle)
 - `artifacts/storefront/src/content/pages.ts` — FAQ, shipping/returns/privacy/terms, about, story (served at `/pages/:key`)
 - `artifacts/api-server` — Express API (`/api`): `/healthz` and `/shop/*` (Shopify proxy)
 - `artifacts/api-server/src/vercel.ts` — Vercel function entry point; `src/index.ts` is the local dev server
@@ -60,12 +62,17 @@ E-commerce storefront for anime/game-inspired lifting straps. **Shopify is the s
 - **No database**: site copy lives in `src/content/*.ts` — change the text there and push to redeploy.
 - **Support form** opens the customer's own email app (`mailto:`) addressed to the support email in `site.ts`, with subject, order number and message pre-filled. Nothing is stored on our side.
 - **Money is integer cents** end-to-end in the API (`priceInCents` etc.), converted server-side from Shopify's decimal amounts.
+- **Product lists include sizes and a second photo**: every `ShopProduct` from `/shop/products` carries `variants` (first 20) and `secondaryImageUrl`, so cards can quick-add a size and swap photos on hover without a second request.
 - **Featured products** = Shopify tag `featured` (fallback: 4 newest). **Theme** = first non-"featured" tag.
 
 ## Product
 
-- Storefront: cinematic dark theme (red-on-black, scanlines, glitch hover effects); two-panel animated category home, per-category design pages, product detail with size variants, cart, Shopify checkout handoff, support page.
-- Product and homepage category cards use `object-contain` so Shopify photos are shown fully without cropping. Product detail purchase action says **Add to Cart**.
+- Business name is **EP Gear** everywhere (not "Evolve Performance"). Copy is sentence case and plain English.
+- Design ("Neon night"): deep purple night `#120C2B`, plum panels, sakura pink `#FF4FA3` for main actions, aqua `#3FE6E0` for secondary, gold `#FFB23E` for prices. Headings use Dela Gothic One, body text Zen Kaku Gothic New — both self-hosted via `@fontsource` (Latin subsets only). The vertical 限界を超えて ("beyond limits") decoration is an SVG (`KanjiMark.tsx`), so no Japanese font is downloaded.
+- Motion: letter-by-letter rising headings, a 3-card hero that follows the mouse, scrolling design rows (pause on hover), cards that lift and glow in a colour sampled from their own photo (`src/lib/tint.ts`), and a quick "Add to cart" size picker that slides up on card hover (desktop only; phones tap through to the product page). All motion is switched off for reduced-motion users.
+- Product photos are never cropped: `ProductPhoto.tsx` shows the photo with `object-contain` over a blurred copy of itself. Only the home hero stack and scrolling rows use cover, with frames shaped to match the photos. Images are requested at a smaller size from Shopify's CDN (`?width=`).
+- Product page: photo gallery (swipe on phones), size pills, quantity, **Add to cart**, shipping/returns details, more designs from the same category, and on phones a sticky add-to-cart bar once the main button has scrolled away.
+- Cart: free-shipping progress bar (amount from `site.ts`, keep it in line with Shopify's shipping settings), quantity and remove per item, then **Checkout** hands off to Shopify.
 - Returns are all sales final except damaged, defective, incorrect items and non-excludable legal rights; that copy is in `src/content/pages.ts`.
 - Product categorization: reads Shopify **Product type** first, then Shopify's taxonomy **Category** field. The store's category `Weight Lifting Wrist Wraps` maps to Wrist Wraps, and `Weight Lifting Straps` maps to Lifting Straps. Untyped products fall back to name matching and then Wrist Wraps. Logic lives in `artifacts/storefront/src/lib/categories.ts`.
 - Storefront plays a ~2.5s cinematic logo intro on every full page load (`src/components/SiteIntro.tsx`); append `?intro=0` to skip it — tests and screenshots should do this. It auto-skips for users with reduced-motion enabled.

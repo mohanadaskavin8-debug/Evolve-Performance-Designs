@@ -1,317 +1,487 @@
-import { useRoute } from 'wouter';
-import {
-  useGetShopProductByHandle,
-  useAddShopCartLines,
-  getGetShopCartQueryKey,
-} from '@workspace/api-client-react';
-import { getProductImage, formatPrice, getStoredCartId, storeCartId } from '@/lib/utils';
-import { useEffect, useState } from 'react';
-import { ChevronRight, ChevronLeft, ArrowLeft, Shield, Truck, RotateCcw, AlertTriangle } from 'lucide-react';
-import { Link } from 'wouter';
-import { useToast } from '@/hooks/use-toast';
-import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Link, useRoute } from 'wouter';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShieldCheck, Truck, Undo2 } from 'lucide-react';
+import { useGetShopProductByHandle, type ShopProductDetail, type ShopVariant } from '@workspace/api-client-react';
+import { categorizeProduct, getCategory } from '@/lib/categories';
+import { formatPrice, getProductImage, cn } from '@/lib/utils';
+import { useAddToCart } from '@/lib/cart';
+import { useImageTint } from '@/lib/tint';
+import { hasRealOptions, moneyShort, productsInCategory, useAllProducts } from '@/lib/shop';
+import { SITE } from '@/content/site';
+import { ProductPhoto, shopifySized } from '@/components/ProductPhoto';
+import { ProductCard } from '@/components/ProductCard';
+import NotFound from '@/pages/not-found';
 
 export default function ProductDetail() {
   const [, params] = useRoute('/products/:slug');
   const handle = params?.slug || '';
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-  
-  const { data: product, isLoading, error } = useGetShopProductByHandle(handle, {
-    query: { enabled: !!handle, queryKey: ['product', handle] }
+  const {
+    data: product,
+    isLoading,
+    error,
+  } = useGetShopProductByHandle(handle, {
+    query: { enabled: !!handle, queryKey: ['product', handle], retry: false },
   });
 
-  const addLines = useAddShopCartLines();
-  
-  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
-  const [quantity, setQuantity] = useState(1);
-  const [adding, setAdding] = useState(false);
-  const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
-
-  // (Re)initialize selection whenever a different product loads — the same
-  // component instance is reused when navigating between product pages.
-  useEffect(() => {
-    if (!product) return;
-    const defaultVariant = product.variants.find(v => v.availableForSale) || product.variants[0];
-    setSelectedVariantId(defaultVariant?.id ?? null);
-    setQuantity(1);
-    setActiveImageIndex(0);
-  }, [product?.id]);
-
-  const selectedVariant = product?.variants.find(v => v.id === selectedVariantId);
-  const isOutOfStock = !!selectedVariant && !selectedVariant.availableForSale;
-  const maxQuantity = selectedVariant?.quantityAvailable ?? null;
-
-  const handleAddToCart = async () => {
-    if (!selectedVariantId) return;
-    setAdding(true);
-    try {
-      const cart = await addLines.mutateAsync({
-        data: {
-          cartId: getStoredCartId(),
-          variantId: selectedVariantId,
-          quantity
-        }
-      });
-      storeCartId(cart.id);
-      queryClient.invalidateQueries({ queryKey: getGetShopCartQueryKey({ cartId: cart.id ?? undefined }) });
-      toast({
-        title: "Added to loadout",
-        description: `${quantity}x ${product?.title} ready for deployment.`,
-      });
-    } catch (err: any) {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: (err?.data as any)?.error || err.message || "Failed to add item.",
-      });
-    } finally {
-      setAdding(false);
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen pt-32 bg-background flex justify-center">
-        <div className="w-16 h-16 border-t-2 border-primary rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
+  if (isLoading) return <ProductSkeleton />;
+  if ((error as { status?: number } | null)?.status === 404 || (!error && !product)) return <NotFound />;
   if (error || !product) {
     return (
-      <div className="min-h-screen pt-32 bg-background text-center flex flex-col items-center">
-        <AlertTriangle className="w-16 h-16 text-destructive mb-6" />
-        <h1 className="text-3xl font-display font-bold uppercase tracking-widest text-white mb-4">Intel Not Found</h1>
-        <p className="font-mono text-muted-foreground uppercase tracking-widest mb-8">This gear does not exist or has been redacted.</p>
-        <Link href="/products" className="bg-white text-black px-8 py-3 font-mono uppercase tracking-widest hover:bg-primary hover:text-white transition-colors">
-          Return to Armory
-        </Link>
+      <div className="mx-auto max-w-xl px-5 py-24 text-center">
+        <h1 className="text-3xl">This design didn’t load</h1>
+        <p className="mt-3 text-haze">Please refresh the page in a minute.</p>
       </div>
     );
   }
+  // key: reset selections when moving from one product to another
+  return <ProductView key={product.id} product={product} />;
+}
 
-  const fallbackImage = getProductImage(product.handle, product.imageUrl);
-  const productImages = product.images?.length ? product.images : [fallbackImage];
-  const activeImage = productImages[activeImageIndex] ?? productImages[0];
-  const hasMultipleImages = productImages.length > 1;
+function ProductView({ product }: { product: ShopProductDetail }) {
+  const category = getCategory(categorizeProduct(product));
+  const images = product.images.length ? product.images : [getProductImage(product.handle, product.imageUrl)];
+  const tint = useImageTint(images[0]);
+  const showSizes = hasRealOptions(product.variants);
 
-  const showPreviousImage = () => {
-    setActiveImageIndex((current) =>
-      current === 0 ? productImages.length - 1 : current - 1,
+  const [variantId, setVariantId] = useState<string | null>(
+    () => (product.variants.find((v) => v.availableForSale) ?? product.variants[0])?.id ?? null,
+  );
+  const [quantity, setQuantity] = useState(1);
+  const [justAdded, setJustAdded] = useState(false);
+  const { addToCart, isAdding } = useAddToCart();
+
+  const variant = product.variants.find((v) => v.id === variantId);
+  const soldOut = !variant || !variant.availableForSale;
+  const price = variant?.priceInCents ?? product.variants[0]?.priceInCents;
+  const compareAt = variant?.compareAtPriceInCents ?? product.compareAtPriceInCents;
+
+  const buttonRef = useRef<HTMLDivElement>(null);
+  const [buttonVisible, setButtonVisible] = useState(true);
+  useEffect(() => {
+    const el = buttonRef.current;
+    if (!el) return;
+    // Show the sticky bar only after the main button has scrolled up out of view.
+    const io = new IntersectionObserver(([entry]) =>
+      setButtonVisible(entry!.isIntersecting || entry!.boundingClientRect.top > 0),
     );
-  };
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
-  const showNextImage = () => {
-    setActiveImageIndex((current) =>
-      current === productImages.length - 1 ? 0 : current + 1,
-    );
-  };
-
-  const finishSwipe = (endX: number) => {
-    if (touchStartX == null) return;
-    const distance = endX - touchStartX;
-    if (Math.abs(distance) > 45) {
-      if (distance < 0) showNextImage();
-      else showPreviousImage();
+  async function add() {
+    if (!variant || soldOut) return;
+    const ok = await addToCart({
+      variantId: variant.id,
+      quantity,
+      productTitle: product.title,
+      variantTitle: showSizes ? variant.title : undefined,
+    });
+    if (ok) {
+      setJustAdded(true);
+      setTimeout(() => setJustAdded(false), 2200);
     }
-    setTouchStartX(null);
+  }
+
+  const buttonLabel = isAdding ? (
+    <span
+      className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent"
+      aria-label="Adding"
+    />
+  ) : justAdded ? (
+    <>
+      <Check className="h-5 w-5" aria-hidden="true" /> Added
+    </>
+  ) : soldOut ? (
+    'Sold out'
+  ) : (
+    'Add to cart'
+  );
+
+  return (
+    <div className="relative isolate" style={tint ? ({ '--glow': tint } as CSSProperties) : undefined}>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[720px]"
+        style={{
+          background: `radial-gradient(700px 480px at 25% 30%, color-mix(in srgb, var(--glow, #ff4fa3) 26%, transparent), transparent 70%)`,
+        }}
+      />
+
+      <div className="mx-auto max-w-[1440px] px-5 pt-6 md:px-12 md:pt-10">
+        <nav aria-label="Breadcrumb" className="mb-6 text-sm text-haze">
+          <ol className="flex flex-wrap items-center gap-2">
+            <li>
+              <Link href="/products" className="hover:text-paper">
+                All designs
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            {category && (
+              <>
+                <li>
+                  <Link href={`/category/${category.slug}`} className="hover:text-paper">
+                    {category.name}
+                  </Link>
+                </li>
+                <li aria-hidden="true">/</li>
+              </>
+            )}
+            <li aria-current="page" className="text-paper">
+              {product.title}
+            </li>
+          </ol>
+        </nav>
+
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+          <Gallery images={images} title={product.title} />
+
+          <div className="lg:sticky lg:top-28 lg:self-start">
+            {category && (
+              <Link
+                href={`/category/${category.slug}`}
+                className={cn('chip text-night', category.accent === 'aqua' ? 'bg-aqua' : 'bg-sakura')}
+              >
+                {category.name}
+              </Link>
+            )}
+            <h1
+              className="mt-4 text-[40px] leading-[1.02] md:text-[56px]"
+              style={{ textShadow: '0 0 36px color-mix(in srgb, var(--glow, #ff4fa3) 45%, transparent)' }}
+            >
+              {product.title}
+            </h1>
+            <div className="mt-4 flex items-baseline gap-3">
+              <span className="text-[28px] font-bold text-gold">{formatPrice(price)}</span>
+              {compareAt && price != null && compareAt > price && (
+                <span className="text-lg text-haze line-through">{formatPrice(compareAt)}</span>
+              )}
+            </div>
+
+            {showSizes && (
+              <fieldset className="mt-8">
+                <legend className="mb-3 font-bold">
+                  Size{variant ? <span className="font-normal text-haze"> · {variant.title}</span> : null}
+                </legend>
+                <div className="flex flex-wrap gap-2.5">
+                  {product.variants.map((v) => (
+                    <SizeButton
+                      key={v.id}
+                      variant={v}
+                      selected={v.id === variantId}
+                      onSelect={() => setVariantId(v.id)}
+                    />
+                  ))}
+                </div>
+              </fieldset>
+            )}
+
+            <div ref={buttonRef} className="mt-8 flex gap-3">
+              <QuantityStepper value={quantity} onChange={setQuantity} disabled={soldOut} />
+              <button
+                type="button"
+                onClick={add}
+                disabled={soldOut || isAdding}
+                className="btn btn-primary h-14 flex-1"
+                data-testid="button-add-to-cart"
+              >
+                {buttonLabel}
+              </button>
+            </div>
+
+            <ul className="mt-6 space-y-2.5 text-[15px] text-haze">
+              {SITE.freeShippingThresholdCents && (
+                <li className="flex items-center gap-2.5">
+                  <Truck className="h-5 w-5 text-aqua" aria-hidden="true" /> Free worldwide shipping on orders over{' '}
+                  {moneyShort(SITE.freeShippingThresholdCents)}
+                </li>
+              )}
+              <li className="flex items-center gap-2.5">
+                <ShieldCheck className="h-5 w-5 text-aqua" aria-hidden="true" /> Secure checkout by Shopify
+              </li>
+            </ul>
+
+            {product.description && (
+              <div className="mt-9 border-t border-paper/10 pt-7">
+                <h2 className="text-xl">About this design</h2>
+                <p className="mt-3 whitespace-pre-line leading-relaxed text-haze">{product.description}</p>
+              </div>
+            )}
+
+            <div className="mt-7 divide-y divide-paper/10 border-y border-paper/10">
+              <Details icon={<Truck className="h-5 w-5" />} title="Shipping">
+                We ship worldwide. Shipping options and prices are shown at checkout
+                {SITE.freeShippingThresholdCents
+                  ? `, and orders over ${moneyShort(SITE.freeShippingThresholdCents)} ship free`
+                  : ''}
+                .{' '}
+                <Link href="/pages/shipping-policy" className="text-aqua underline-offset-4 hover:underline">
+                  Shipping policy
+                </Link>
+              </Details>
+              <Details icon={<Undo2 className="h-5 w-5" />} title="Returns">
+                All sales are final, except for items that arrive damaged, defective or incorrect. Your legal rights as
+                a customer still apply.{' '}
+                <Link href="/pages/return-policy" className="text-aqua underline-offset-4 hover:underline">
+                  Return policy
+                </Link>
+              </Details>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <RelatedDesigns product={product} />
+
+      {/* Phones: keep "Add to cart" in reach once the main button scrolls away */}
+      <AnimatePresence>
+        {!buttonVisible && (
+          <motion.div
+            initial={{ y: '110%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '110%' }}
+            transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-paper/10 bg-night/90 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:hidden"
+          >
+            <div className="flex items-center gap-3">
+              <img src={shopifySized(images[0]!, 120)} alt="" className="h-12 w-12 rounded-xl bg-plum object-contain" />
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate font-display text-[15px]">{product.title}</p>
+                <p className="text-sm text-haze">
+                  {showSizes && variant ? `${variant.title} · ` : ''}
+                  <span className="font-bold text-gold">{formatPrice(price)}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={add}
+                disabled={soldOut || isAdding}
+                className="btn btn-primary h-12 px-5 text-base"
+              >
+                {buttonLabel}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Gallery({ images, title }: { images: string[]; title: string }) {
+  const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const touchX = useRef<number | null>(null);
+  const many = images.length > 1;
+
+  const go = (next: number) => {
+    setDirection(next > index ? 1 : -1);
+    setIndex((next + images.length) % images.length);
   };
 
   return (
-    <div className="min-h-screen bg-background pt-24 pb-32">
-      {/* Breadcrumbs */}
-      <div className="container mx-auto px-6 md:px-12 py-6 flex items-center gap-4 text-xs font-mono uppercase tracking-widest text-muted-foreground">
-        <Link href="/products" className="hover:text-white transition-colors flex items-center gap-2">
-          <ArrowLeft className="w-4 h-4" /> Armory
-        </Link>
-        <ChevronRight className="w-3 h-3" />
-        <span className="text-white">{product.title}</span>
-      </div>
-
-      {/* Full product image gallery */}
-      <div className="w-full mb-16">
-        <div className="mx-auto w-full max-w-5xl px-4 md:px-8">
-          <div
-            className="group/gallery relative w-full overflow-hidden touch-pan-y"
-            onTouchStart={(event) => setTouchStartX(event.touches[0]?.clientX ?? null)}
-            onTouchEnd={(event) => finishSwipe(event.changedTouches[0]?.clientX ?? 0)}
+    <div>
+      <div
+        className="glow-frame relative aspect-square overflow-hidden rounded-[28px] bg-plum md:aspect-[5/4] lg:aspect-square"
+        style={{
+          boxShadow:
+            '0 0 0 2px color-mix(in srgb, var(--glow, #ff4fa3) 70%, transparent), 0 30px 90px color-mix(in srgb, var(--glow, #ff4fa3) 30%, transparent)',
+        }}
+        onTouchStart={(e) => (touchX.current = e.touches[0]?.clientX ?? null)}
+        onTouchEnd={(e) => {
+          if (touchX.current == null) return;
+          const dx = (e.changedTouches[0]?.clientX ?? 0) - touchX.current;
+          if (Math.abs(dx) > 45) go(index + (dx < 0 ? 1 : -1));
+          touchX.current = null;
+        }}
+      >
+        <AnimatePresence initial={false} custom={direction} mode="popLayout">
+          <motion.div
+            key={index}
+            custom={direction}
+            initial={{ opacity: 0, x: direction * 40 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: direction * -40 }}
+            transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
+            className="absolute inset-0"
           >
-            <img
-              key={activeImage}
-              src={activeImage}
-              alt={`${product.title} — image ${activeImageIndex + 1} of ${productImages.length}`}
-              className="block w-full h-auto"
+            <ProductPhoto
+              src={images[index]!}
+              alt={`${title}, photo ${index + 1} of ${images.length}`}
+              priority
+              className="h-full w-full"
             />
+          </motion.div>
+        </AnimatePresence>
 
-            {hasMultipleImages && (
-              <>
-                <button
-                  type="button"
-                  onClick={showPreviousImage}
-                  aria-label="Show previous product image"
-                  className="absolute left-3 md:left-6 top-1/2 -translate-y-1/2 w-11 h-11 md:w-12 md:h-12 bg-black/70 backdrop-blur-sm text-white flex items-center justify-center hover:bg-primary transition-colors"
-                >
-                  <ChevronLeft className="w-6 h-6" />
-                </button>
-                <button
-                  type="button"
-                  onClick={showNextImage}
-                  aria-label="Show next product image"
-                  className="absolute right-3 md:right-6 top-1/2 -translate-y-1/2 w-11 h-11 md:w-12 md:h-12 bg-black/70 backdrop-blur-sm text-white flex items-center justify-center hover:bg-primary transition-colors"
-                >
-                  <ChevronRight className="w-6 h-6" />
-                </button>
-                <span className="absolute right-4 bottom-4 bg-black/75 px-3 py-2 font-mono text-xs text-white tracking-widest">
-                  {activeImageIndex + 1} / {productImages.length}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-
-        {hasMultipleImages && (
-          <div className="mx-auto w-full max-w-5xl px-4 md:px-8 pt-4">
-            <div className="flex gap-3 overflow-x-auto pb-2" aria-label="Product images">
-              {productImages.map((image, index) => (
-                <button
-                  type="button"
-                  key={`${image}-${index}`}
-                  onClick={() => setActiveImageIndex(index)}
-                  aria-label={`Show product image ${index + 1}`}
-                  aria-current={activeImageIndex === index}
-                  className={`h-20 w-24 md:h-24 md:w-32 shrink-0 border bg-black transition-colors ${
-                    activeImageIndex === index
-                      ? 'border-primary'
-                      : 'border-white/15 hover:border-white/50'
-                  }`}
-                >
-                  <img
-                    src={image}
-                    alt=""
-                    className="w-full h-full object-contain"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
+        {many && (
+          <>
+            <button
+              type="button"
+              onClick={() => go(index - 1)}
+              aria-label="Previous photo"
+              className="absolute left-3 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-night/70 backdrop-blur-md transition-colors hover:bg-sakura hover:text-night"
+            >
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+            <button
+              type="button"
+              onClick={() => go(index + 1)}
+              aria-label="Next photo"
+              className="absolute right-3 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-night/70 backdrop-blur-md transition-colors hover:bg-sakura hover:text-night"
+            >
+              <ChevronRight className="h-6 w-6" />
+            </button>
+            <span className="absolute bottom-3 right-3 rounded-full bg-night/75 px-3 py-1 text-sm font-bold backdrop-blur-md">
+              {index + 1} / {images.length}
+            </span>
+          </>
         )}
       </div>
 
-      <div className="container mx-auto px-6 md:px-12 grid grid-cols-1 lg:grid-cols-12 gap-16">
-        
-        {/* Left Column: Details & Philosophy */}
-        <div className="lg:col-span-7 space-y-12">
-          <div>
-            {product.theme && (
-              <span className="inline-block border border-white/20 bg-white/5 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mb-4">
-                Theme: {product.theme}
-              </span>
-            )}
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-display font-bold uppercase tracking-[0.1em] text-white mb-4 leading-tight">
-              {product.title}
-            </h1>
-            <div className="text-2xl font-mono font-bold text-white tracking-wider mb-8">
-              {selectedVariant ? formatPrice(selectedVariant.priceInCents) : formatPrice(product.variants[0]?.priceInCents)}
-            </div>
-            
-            <div className="prose prose-invert prose-p:font-mono prose-p:text-muted-foreground prose-p:uppercase prose-p:tracking-wider prose-p:leading-relaxed max-w-none">
-              <p>{product.description}</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-t border-white/10 pt-12">
-            <div className="border border-white/5 bg-white/[0.02] p-6">
-              <Shield className="w-6 h-6 text-primary mb-4" />
-              <h4 className="font-display font-bold uppercase tracking-widest text-white mb-2">Specs</h4>
-              <p className="font-mono text-xs text-muted-foreground uppercase tracking-wider">Military-grade webbing, reinforced stitching, edge-to-edge sublimation print.</p>
-            </div>
-            <div className="border border-white/5 bg-white/[0.02] p-6">
-              <RotateCcw className="w-6 h-6 text-primary mb-4" />
-              <h4 className="font-display font-bold uppercase tracking-widest text-white mb-2">Deployment</h4>
-              <p className="font-mono text-xs text-muted-foreground uppercase tracking-wider">Ships worldwide. Shipping options and rates shown at checkout.</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: Configurator */}
-        <div className="lg:col-span-5">
-          <div className="border border-white/10 bg-black/40 backdrop-blur-xl p-8 sticky top-32">
-            <h3 className="font-display font-bold uppercase tracking-widest text-white mb-8 border-b border-white/10 pb-4">Configuration</h3>
-            
-            {/* Variants */}
-            {product.variants.length > 1 && (
-              <div className="mb-8">
-                <label className="block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground mb-4">Select Variant</label>
-                <div className="flex flex-wrap gap-3">
-                  {product.variants.map((variant) => {
-                    const isSelected = selectedVariantId === variant.id;
-                    const isAvail = variant.availableForSale;
-                    return (
-                      <button
-                        key={variant.id}
-                        disabled={!isAvail}
-                        onClick={() => setSelectedVariantId(variant.id)}
-                        className={`px-4 py-3 font-mono text-xs uppercase tracking-widest transition-all ${
-                          isSelected 
-                            ? 'bg-primary text-white border border-primary' 
-                            : isAvail 
-                              ? 'bg-transparent border border-white/20 text-white hover:border-white/60' 
-                              : 'bg-white/5 border border-white/5 text-white/30 cursor-not-allowed line-through'
-                        }`}
-                      >
-                        {variant.title || variant.sku}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Quantity */}
-            <div className="mb-8">
-              <label className="block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground mb-4">Quantity</label>
-              <div className="flex items-center border border-white/20 w-max">
-                <button 
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="px-4 py-2 text-white hover:bg-white/10 transition-colors font-mono"
-                  disabled={isOutOfStock}
-                >-</button>
-                <div className="w-12 text-center font-mono text-white text-sm">{quantity}</div>
-                <button 
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="px-4 py-2 text-white hover:bg-white/10 transition-colors font-mono"
-                  disabled={isOutOfStock || (maxQuantity != null && quantity >= maxQuantity)}
-                >+</button>
-              </div>
-            </div>
-
-            {/* Action */}
+      {many && (
+        <div className="mt-4 flex gap-3 overflow-x-auto pb-1" role="group" aria-label="Product photos">
+          {images.map((src, i) => (
             <button
-              onClick={handleAddToCart}
-              disabled={isOutOfStock || adding}
-              className={`w-full py-4 font-mono font-bold uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-3 ${
-                isOutOfStock
-                  ? 'bg-white/5 text-white/40 cursor-not-allowed'
-                  : 'bg-white text-black hover:bg-primary hover:text-white'
-              }`}
-            >
-              {adding ? (
-                <span className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-              ) : isOutOfStock ? (
-                'Inventory Depleted'
-              ) : (
-                'Add to Cart'
+              key={`${src}-${i}`}
+              type="button"
+              onClick={() => go(i)}
+              aria-label={`Show photo ${i + 1}`}
+              aria-current={i === index}
+              className={cn(
+                'h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-plum transition-[box-shadow,opacity] md:h-24 md:w-24',
+                i === index ? 'shadow-[0_0_0_2px_var(--color-paper)]' : 'opacity-60 hover:opacity-100',
               )}
+            >
+              <img src={shopifySized(src, 200)} alt="" className="h-full w-full object-cover" loading="lazy" />
             </button>
-            
-            <div className="mt-6 flex items-center justify-center gap-2 text-xs font-mono text-muted-foreground uppercase tracking-widest">
-              <Truck className="w-4 h-4" /> Secure Global Shipping
-            </div>
-          </div>
+          ))}
         </div>
+      )}
+    </div>
+  );
+}
 
+function SizeButton({
+  variant,
+  selected,
+  onSelect,
+}: {
+  variant: ShopVariant;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      disabled={!variant.availableForSale}
+      aria-pressed={selected}
+      className={cn(
+        'h-12 min-w-[84px] rounded-full px-5 font-bold transition-[background-color,color,box-shadow]',
+        selected
+          ? 'bg-paper text-night shadow-[0_0_24px_color-mix(in_srgb,var(--glow,#ff4fa3)_45%,transparent)]'
+          : 'bg-paper/10 text-paper hover:bg-paper/20',
+        !variant.availableForSale &&
+          'cursor-not-allowed bg-transparent text-haze/50 line-through ring-1 ring-paper/10 hover:bg-transparent',
+      )}
+    >
+      {variant.title}
+    </button>
+  );
+}
+
+function QuantityStepper({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex h-14 items-center rounded-full bg-paper/10" role="group" aria-label="Quantity">
+      <button
+        type="button"
+        onClick={() => onChange(Math.max(1, value - 1))}
+        disabled={disabled || value <= 1}
+        aria-label="One less"
+        className="grid h-14 w-12 place-items-center rounded-full transition-colors hover:text-sakura disabled:opacity-40"
+      >
+        <Minus className="h-4 w-4" />
+      </button>
+      <span className="w-6 text-center font-bold" aria-live="polite">
+        {value}
+      </span>
+      <button
+        type="button"
+        onClick={() => onChange(Math.min(20, value + 1))}
+        disabled={disabled || value >= 20}
+        aria-label="One more"
+        className="grid h-14 w-12 place-items-center rounded-full transition-colors hover:text-sakura disabled:opacity-40"
+      >
+        <Plus className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function Details({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <details className="group py-4">
+      <summary className="flex cursor-pointer list-none items-center gap-3 font-bold [&::-webkit-details-marker]:hidden">
+        <span className="text-aqua">{icon}</span>
+        <span className="flex-1">{title}</span>
+        <Plus className="h-5 w-5 text-haze transition-transform duration-300 group-open:rotate-45" aria-hidden="true" />
+      </summary>
+      <p className="mt-3 pl-8 leading-relaxed text-haze">{children}</p>
+    </details>
+  );
+}
+
+function RelatedDesigns({ product }: { product: ShopProductDetail }) {
+  const { data } = useAllProducts();
+  const slug = categorizeProduct(product);
+  const category = getCategory(slug);
+  const related = productsInCategory(data?.products ?? [], slug)
+    .filter((p) => p.handle !== product.handle)
+    .slice(0, 4);
+  if (related.length === 0 || !category) return null;
+  return (
+    <section className="mx-auto max-w-[1440px] px-5 pt-20 md:px-12 md:pt-28">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h2 className="section-title">More {category.name.toLowerCase()}</h2>
+        <Link href={`/category/${category.slug}`} className="font-bold text-aqua underline-offset-4 hover:underline">
+          See all {category.name.toLowerCase()}
+        </Link>
+      </div>
+      <div className="mt-8 grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
+        {related.map((p) => (
+          <ProductCard key={p.id} product={p} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ProductSkeleton() {
+  return (
+    <div
+      className="mx-auto grid max-w-[1440px] gap-8 px-5 pt-16 md:px-12 lg:grid-cols-[1.1fr_1fr] lg:gap-14"
+      aria-busy="true"
+    >
+      <div className="skeleton aspect-square rounded-[28px]" />
+      <div className="space-y-4 pt-4">
+        <div className="skeleton h-8 w-32 rounded-full" />
+        <div className="skeleton h-14 w-3/4 rounded-2xl" />
+        <div className="skeleton h-8 w-28 rounded-full" />
+        <div className="flex gap-3 pt-6">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="skeleton h-12 w-24 rounded-full" />
+          ))}
+        </div>
+        <div className="skeleton mt-6 h-14 w-full rounded-full" />
       </div>
     </div>
   );

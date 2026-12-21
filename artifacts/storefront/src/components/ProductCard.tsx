@@ -1,83 +1,113 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'wouter';
-import { ShopProduct } from '@workspace/api-client-react';
-import { formatPrice, getProductImage } from '@/lib/utils';
+import type { ShopProduct } from '@workspace/api-client-react';
 import { categorizeProduct, getCategory } from '@/lib/categories';
-import { motion } from 'framer-motion';
+import { useImageTint } from '@/lib/tint';
+import { useAddToCart } from '@/lib/cart';
+import { hasRealOptions, priceLabel, shortSize } from '@/lib/shop';
+import { getProductImage } from '@/lib/utils';
+import { ProductPhoto } from '@/components/ProductPhoto';
 
-export function ProductCard({ product }: { product: ShopProduct }) {
-  const categorySlug = categorizeProduct(product);
-  const category = getCategory(categorySlug);
-  
-  const hasValidPrice = product.priceMinInCents > 0;
+export function ProductCard({ product, priority = false }: { product: ShopProduct; priority?: boolean }) {
+  const category = getCategory(categorizeProduct(product));
+  const image = getProductImage(product.handle, product.imageUrl);
+  const tint = useImageTint(product.imageUrl);
+  const href = `/products/${product.handle}`;
+  const soldOut = !product.availableForSale;
 
   return (
-    <Link href={`/products/${product.handle}`} data-testid={`card-product-${product.handle}`}>
-      <motion.div
-        whileHover={{ y: -10, scale: 1.03 }}
-        whileTap={{ scale: 0.96 }}
-        transition={{ type: 'spring', stiffness: 300, damping: 12 }}
-        className="group relative flex flex-col cursor-pointer h-full"
-      >
-        {/* The Card */}
-        <div className="relative w-full aspect-[4/3] md:aspect-video border border-white/10 bg-black overflow-hidden red-underglow mb-3 md:mb-4 flex-shrink-0">
-          {/* A blurred copy fills unused space without cropping the real image. */}
-          <img
-            src={getProductImage(product.handle, product.imageUrl)}
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-60 z-0"
+    <article
+      className="glow-card group relative flex h-full flex-col overflow-hidden rounded-3xl bg-plum"
+      style={tint ? ({ '--glow': tint } as CSSProperties) : undefined}
+      data-testid={`card-product-${product.handle}`}
+    >
+      <div className="relative aspect-[4/5] overflow-hidden">
+        {/* Duplicate link for the big photo; hidden from keyboard/screen readers (the title link below is the real one). */}
+        <Link href={href} tabIndex={-1} aria-hidden="true" className="absolute inset-0">
+          <ProductPhoto
+            src={image}
+            hoverSrc={product.secondaryImageUrl}
+            alt=""
+            priority={priority}
+            className="h-full w-full"
           />
-          {/* Scanlines layer */}
-          <div className="absolute inset-0 scanlines opacity-30 z-20 mix-blend-overlay pointer-events-none" />
-          
-          <img
-            src={getProductImage(product.handle, product.imageUrl)}
-            alt={product.title}
-            className="absolute inset-0 w-full h-full object-contain z-[1] group-hover:scale-105 transition-transform duration-700 ease-out"
-          />
+        </Link>
+        {soldOut && <span className="chip absolute left-3 top-3 bg-night/80 text-paper">Sold out</span>}
+        {!soldOut && <QuickAdd product={product} />}
+      </div>
 
-          <div className="absolute inset-0 bg-black/20 z-10 group-hover:bg-transparent transition-colors duration-500 pointer-events-none" />
-          
-          {/* Center Action Overlay */}
-          <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
-            <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-primary/90 flex flex-col items-center justify-center text-black backdrop-blur-sm shadow-[0_0_20px_rgba(255,0,0,0.8)] opacity-0 scale-50 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300">
-               <span className="font-display font-bold uppercase tracking-widest text-[10px] md:text-xs mb-1">View +</span>
-            </div>
-          </div>
+      <Link href={href} className="flex flex-1 flex-col gap-1.5 p-3.5 md:p-5">
+        <h3 className="font-display text-[15px] leading-tight md:text-lg">{product.title}</h3>
+        <p className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <span className="whitespace-nowrap font-bold text-gold">{priceLabel(product)}</span>
+          <span className="text-sm text-haze">{category?.name}</span>
+        </p>
+      </Link>
+    </article>
+  );
+}
 
-          <div className="absolute inset-0 border-[0px] border-primary/0 group-hover:border-[2px] group-hover:border-primary transition-all duration-300 z-30 pointer-events-none" />
+function QuickAdd({ product }: { product: ShopProduct }) {
+  const { addToCart, pendingVariantId } = useAddToCart();
+  const variants = product.variants ?? [];
+  if (variants.length === 0) return null;
 
-          {/* Badges */}
-          <div className="absolute top-4 right-4 z-40 flex flex-col gap-2 items-end">
-            {product.theme && (
-              <div className="bg-black/80 border border-primary/50 text-primary px-2 py-1 font-mono text-[10px] uppercase tracking-widest backdrop-blur-md">
-                {product.theme}
-              </div>
+  // A product without sizes gets a single "Add to cart" button.
+  if (!hasRealOptions(variants)) {
+    const v = variants[0]!;
+    return (
+      <div className="quick-add absolute inset-x-3 bottom-3">
+        <button
+          type="button"
+          disabled={!v.availableForSale || pendingVariantId !== null}
+          onClick={() => addToCart({ variantId: v.id, productTitle: product.title })}
+          className="h-12 w-full rounded-full bg-paper font-bold text-night transition-colors hover:bg-sakura"
+        >
+          {pendingVariantId === v.id ? 'Adding…' : 'Add to cart'}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="quick-add absolute inset-x-3 bottom-3 flex items-center gap-1.5 rounded-full bg-paper p-1.5 pl-4 text-night shadow-xl"
+      role="group"
+      aria-label={`Add ${product.title} to cart`}
+    >
+      <span className="flex-1 whitespace-nowrap text-sm font-bold">Add to cart</span>
+      {variants.slice(0, 5).map((v) => {
+        const busy = pendingVariantId === v.id;
+        return (
+          <button
+            key={v.id}
+            type="button"
+            disabled={!v.availableForSale || pendingVariantId !== null}
+            onClick={() => addToCart({ variantId: v.id, productTitle: product.title, variantTitle: v.title })}
+            aria-label={`Add size ${v.title}`}
+            title={v.availableForSale ? v.title : `${v.title} — sold out`}
+            className="grid h-9 min-w-9 place-items-center rounded-full bg-night/10 px-2 text-sm font-bold transition-colors hover:bg-night hover:text-paper disabled:cursor-not-allowed disabled:line-through disabled:opacity-40 disabled:hover:bg-night/10 disabled:hover:text-night"
+          >
+            {busy ? (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            ) : (
+              shortSize(v.title)
             )}
-            {!product.availableForSale && (
-              <div className="bg-black/80 border border-white/20 text-white px-2 py-1 font-mono text-[10px] uppercase tracking-widest backdrop-blur-md">
-                Out of Stock
-              </div>
-            )}
-          </div>
-        </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
-        {/* Labels Beneath */}
-        <div className="text-left w-full z-10 flex-1 flex flex-col justify-between">
-          <h3 className="font-display font-bold uppercase tracking-[0.1em] text-sm sm:text-base md:text-xl text-white group-hover:text-primary transition-colors glitch-text line-clamp-2" data-text={product.title}>
-            {product.title}
-          </h3>
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 text-[9px] md:text-xs font-mono uppercase tracking-wider md:tracking-widest text-muted-foreground mt-2 md:mt-3 border-t border-white/10 pt-2 md:pt-3">
-            <span className="truncate">{category?.name || 'Lifting Straps'}</span>
-            <span className="text-white group-hover:text-primary transition-colors duration-300 whitespace-nowrap font-bold">
-              {!hasValidPrice 
-                ? 'PRICE TBA'
-                : product.priceMinInCents === product.priceMaxInCents 
-                  ? formatPrice(product.priceMinInCents) 
-                  : `${formatPrice(product.priceMinInCents)} - ${formatPrice(product.priceMaxInCents)}`}
-            </span>
-          </div>
-        </div>
-      </motion.div>
-    </Link>
+export function ProductCardSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-3xl bg-plum" aria-hidden="true">
+      <div className="skeleton aspect-[4/5]" />
+      <div className="space-y-2 p-4 md:p-5">
+        <div className="skeleton h-4 w-2/3 rounded-full" />
+        <div className="skeleton h-3 w-1/3 rounded-full" />
+      </div>
+    </div>
   );
 }

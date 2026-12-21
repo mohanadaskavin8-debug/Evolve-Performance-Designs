@@ -1,17 +1,34 @@
-import React, { useState } from 'react';
-import { Link } from 'wouter';
-import { ShoppingCart, Menu, X, ChevronRight } from 'lucide-react';
-import { useGetShopCart, getGetShopCartQueryKey } from '@workspace/api-client-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation } from 'wouter';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Menu, ShoppingBag, X } from 'lucide-react';
 import { SITE } from '@/content/site';
-import { useCartId } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useCart } from '@/lib/cart';
+import { cn } from '@/lib/utils';
 
-export default function AppShell({ children }: { children: React.ReactNode }) {
+const LOGO = `${import.meta.env.BASE_URL}brand/ep-logo-white.png`;
+
+const NAV = [
+  { href: '/category/lifting-straps', label: 'Lifting straps' },
+  { href: '/category/wrist-wraps', label: 'Wrist wraps' },
+  { href: '/products', label: 'All designs' },
+  { href: '/support', label: 'Help' },
+];
+
+export default function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-background text-foreground relative">
-      <div className="grain-overlay" />
-      <Navbar />
-      <main className="flex-1">
+    <div className="relative flex min-h-[100dvh] flex-col bg-night text-paper">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-paper focus:px-4 focus:py-2 focus:text-night"
+      >
+        Skip to content
+      </a>
+      {SITE.announcementBanner && (
+        <div className="bg-plum px-4 py-2 text-center text-sm font-medium text-gold">{SITE.announcementBanner}</div>
+      )}
+      <Header />
+      <main id="main" className="flex-1">
         {children}
       </main>
       <Footer />
@@ -19,106 +36,135 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Navbar() {
-  const cartId = useCartId();
-  const { data: cart } = useGetShopCart(
-    { cartId: cartId ?? undefined },
-    { query: { queryKey: getGetShopCartQueryKey({ cartId: cartId ?? undefined }), enabled: !!cartId } },
-  );
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+function Header() {
+  const [location] = useLocation();
+  const { data: cart } = useCart();
+  const count = cart?.totalQuantity ?? 0;
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => setOpen(false), [location]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    document.body.style.overflow = open ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [open]);
 
   return (
     <>
-      {SITE.announcementBanner && (
-        <div className="fixed top-0 left-0 right-0 h-8 bg-foreground text-background flex items-center justify-center text-xs font-mono tracking-widest z-50 uppercase">
-          {SITE.announcementBanner}
-        </div>
-      )}
-      
-      <header className={`fixed ${SITE.announcementBanner ? 'top-8' : 'top-0'} left-0 right-0 h-20 border-b border-white/5 bg-background/60 backdrop-blur-xl z-40 transition-all`}>
-        <div className="px-6 md:px-12 h-full flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <button className="md:hidden text-white hover:text-primary transition-colors" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
-            <Link href="/" className="flex items-center gap-3 group">
-              <img 
-                src={import.meta.env.BASE_URL + "brand/ep-logo-white.png"}
-                alt="Evolve Performance"
-                className="w-10 h-10 object-contain group-hover:scale-110 transition-transform duration-500"
-                onError={(e) => {
-                  e.currentTarget.src = 'https://via.placeholder.com/40?text=EP';
-                }}
-              />
-              <span className="font-display font-bold uppercase tracking-[0.2em] hidden md:block text-xl mt-1">
-                Evolve
-              </span>
-            </Link>
-          </div>
+      <header
+        className={cn(
+          'sticky top-0 z-40 transition-[background-color,box-shadow] duration-300',
+          scrolled || open
+            ? 'bg-night/80 shadow-[0_1px_0_rgba(184,173,218,0.12)] backdrop-blur-xl'
+            : 'bg-night/40 backdrop-blur-md',
+        )}
+      >
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-5 md:h-[72px] md:px-12">
+          <Link href="/" className="group flex items-center gap-3" aria-label={`${SITE.businessName} home`}>
+            <img
+              src={LOGO}
+              alt=""
+              className="h-9 w-9 object-contain transition-transform duration-500 group-hover:rotate-[-12deg] md:h-10 md:w-10"
+            />
+            <span className="font-display text-xl">{SITE.businessName}</span>
+          </Link>
 
-          <nav className="hidden md:flex items-center gap-10">
-            <Link href="/category/lifting-straps" className="text-sm font-mono uppercase tracking-[0.2em] text-muted-foreground hover:text-white transition-colors relative group">
-              Lifting Straps
-              <span className="absolute -bottom-2 left-0 w-0 h-px bg-primary transition-all duration-300 group-hover:w-full" />
-            </Link>
-            <Link href="/category/wrist-wraps" className="text-sm font-mono uppercase tracking-[0.2em] text-muted-foreground hover:text-white transition-colors relative group">
-              Wrist Wraps
-              <span className="absolute -bottom-2 left-0 w-0 h-px bg-primary transition-all duration-300 group-hover:w-full" />
-            </Link>
-            <Link href="/products" className="text-sm font-mono uppercase tracking-[0.2em] text-muted-foreground hover:text-white transition-colors relative group">
-              All Gear
-              <span className="absolute -bottom-2 left-0 w-0 h-px bg-primary transition-all duration-300 group-hover:w-full" />
-            </Link>
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+            {NAV.map((item) => {
+              const active = location === item.href || (item.href !== '/' && location.startsWith(item.href + '/'));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'rounded-full px-4 py-2 font-medium transition-colors',
+                    active ? 'bg-paper/10 text-paper' : 'text-haze hover:text-paper',
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
-          <div className="flex items-center gap-6">
-            <Link href="/cart" className="relative text-muted-foreground hover:text-white transition-colors flex items-center group">
-              <ShoppingCart className="w-5 h-5 group-hover:scale-110 transition-transform" />
-              <AnimatePresence mode="popLayout">
-                {cart?.totalQuantity ? (
-                  <motion.span 
-                    key={cart.totalQuantity}
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    exit={{ scale: 0 }}
-                    transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                    className="absolute -top-2 -right-2 bg-primary text-primary-foreground text-[10px] font-bold w-4 h-4 flex items-center justify-center rounded-sm shadow-[0_0_10px_rgba(255,0,0,0.5)]"
-                  >
-                    {cart.totalQuantity}
-                  </motion.span>
-                ) : null}
-              </AnimatePresence>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/cart"
+              className="flex items-center gap-2 rounded-full py-2 pl-3 pr-2 font-bold transition-colors hover:bg-paper/10"
+              aria-label={count ? `Cart, ${count} item${count === 1 ? '' : 's'}` : 'Cart'}
+              data-testid="link-cart"
+            >
+              <ShoppingBag className="h-5 w-5 md:hidden" aria-hidden="true" />
+              <span className="hidden md:inline">Cart</span>
+              <span
+                key={count}
+                className={cn(
+                  'grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[13px]',
+                  count ? 'bump bg-sakura text-night' : 'bg-paper/10 text-haze',
+                )}
+              >
+                {count}
+              </span>
             </Link>
+            <button
+              type="button"
+              className="grid h-11 w-11 place-items-center rounded-full transition-colors hover:bg-paper/10 md:hidden"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              aria-controls="mobile-menu"
+              aria-label={open ? 'Close menu' : 'Open menu'}
+            >
+              {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            </button>
           </div>
         </div>
       </header>
-
       <AnimatePresence>
-        {mobileMenuOpen && (
-          <motion.div 
-            initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
-            animate={{ opacity: 1, backdropFilter: "blur(16px)" }}
-            exit={{ opacity: 0, backdropFilter: "blur(0px)" }}
-            className={`fixed inset-0 ${SITE.announcementBanner ? 'top-24' : 'top-20'} z-30 bg-background/95 md:hidden`}
+        {open && (
+          <motion.nav
+            id="mobile-menu"
+            aria-label="Main"
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.25 }}
+            className="fixed inset-0 z-30 overflow-y-auto bg-night/95 px-5 pb-10 pt-[120px] backdrop-blur-xl md:hidden"
           >
-            <nav className="flex flex-col p-8 gap-8">
-              <Link href="/category/lifting-straps" className="text-2xl font-display font-bold uppercase tracking-widest text-muted-foreground hover:text-white flex justify-between items-center group" onClick={() => setMobileMenuOpen(false)}>
-                Lifting Straps <ChevronRight className="w-6 h-6 text-primary group-hover:translate-x-2 transition-transform" />
-              </Link>
-              <div className="h-px bg-white/10 w-full" />
-              <Link href="/category/wrist-wraps" className="text-2xl font-display font-bold uppercase tracking-widest text-muted-foreground hover:text-white flex justify-between items-center group" onClick={() => setMobileMenuOpen(false)}>
-                Wrist Wraps <ChevronRight className="w-6 h-6 text-primary group-hover:translate-x-2 transition-transform" />
-              </Link>
-              <div className="h-px bg-white/10 w-full" />
-              <Link href="/products" className="text-2xl font-display font-bold uppercase tracking-widest text-muted-foreground hover:text-white flex justify-between items-center group" onClick={() => setMobileMenuOpen(false)}>
-                All Gear <ChevronRight className="w-6 h-6 text-primary group-hover:translate-x-2 transition-transform" />
-              </Link>
-              <div className="h-px bg-white/10 w-full" />
-              <Link href="/support" className="text-2xl font-display font-bold uppercase tracking-widest text-muted-foreground hover:text-white flex justify-between items-center group" onClick={() => setMobileMenuOpen(false)}>
-                Support <ChevronRight className="w-6 h-6 text-primary group-hover:translate-x-2 transition-transform" />
-              </Link>
-            </nav>
-          </motion.div>
+            <ul className="flex flex-col gap-2">
+              {[...NAV, { href: '/cart', label: 'Cart' }].map((item, i) => (
+                <motion.li
+                  key={item.href}
+                  initial={{ opacity: 0, x: -16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.05 + i * 0.05 }}
+                >
+                  <Link
+                    href={item.href}
+                    className="block rounded-2xl px-4 py-4 font-display text-[28px] transition-colors hover:bg-plum"
+                  >
+                    {item.label}
+                  </Link>
+                </motion.li>
+              ))}
+            </ul>
+            <p className="mt-8 px-4 text-haze">
+              Questions?{' '}
+              <a className="text-aqua underline-offset-4 hover:underline" href={`mailto:${SITE.supportEmail}`}>
+                {SITE.supportEmail}
+              </a>
+            </p>
+          </motion.nav>
         )}
       </AnimatePresence>
     </>
@@ -126,51 +172,80 @@ function Navbar() {
 }
 
 function Footer() {
+  const year = new Date().getFullYear();
   return (
-    <footer className="border-t border-white/10 bg-background pt-20 pb-10">
-      <div className="container mx-auto px-6 md:px-12 grid grid-cols-1 md:grid-cols-4 gap-12">
-        <div className="col-span-1 md:col-span-2">
-          <Link href="/" className="flex items-center gap-4 mb-6 group inline-flex">
-            <img 
-              src={import.meta.env.BASE_URL + "brand/ep-logo-white.png"}
-              alt="Evolve Performance"
-              className="w-12 h-12 object-contain group-hover:scale-110 transition-transform duration-500"
-            />
-            <span className="font-display font-bold uppercase tracking-[0.2em] text-2xl mt-1">
-              Evolve
-            </span>
+    <footer className="relative mt-24 overflow-hidden border-t border-paper/10 bg-[#0d0822]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sakura/60 to-transparent" />
+      <div className="mx-auto grid max-w-[1440px] gap-12 px-5 pb-10 pt-16 md:grid-cols-[1.4fr_1fr_1fr] md:px-12">
+        <div>
+          <Link href="/" className="flex items-center gap-3">
+            <img src={LOGO} alt="" className="h-11 w-11 object-contain" />
+            <span className="font-display text-2xl">{SITE.businessName}</span>
           </Link>
-          <p className="text-muted-foreground text-sm font-mono max-w-md leading-relaxed">
-            Train with conviction. Cinematic lifting gear built for athletes who push beyond their limits. Equip yourself for the next level.
-          </p>
+          <p className="mt-4 max-w-sm text-haze">{SITE.tagline}</p>
+          <a
+            href={`mailto:${SITE.supportEmail}`}
+            className="mt-4 inline-block break-all text-aqua underline-offset-4 hover:underline"
+          >
+            {SITE.supportEmail}
+          </a>
         </div>
-        
-        <div>
-          <h4 className="font-display font-bold uppercase tracking-[0.2em] mb-6 text-white text-lg">Armory</h4>
-          <ul className="space-y-4 text-sm font-mono text-muted-foreground uppercase tracking-wider">
-            <li><Link href="/category/lifting-straps" className="hover:text-primary transition-colors">Lifting Straps</Link></li>
-            <li><Link href="/category/wrist-wraps" className="hover:text-primary transition-colors">Wrist Wraps</Link></li>
-            <li><Link href="/products" className="hover:text-primary transition-colors">All Gear</Link></li>
-          </ul>
-        </div>
-        
-        <div>
-          <h4 className="font-display font-bold uppercase tracking-[0.2em] mb-6 text-white text-lg">Comms</h4>
-          <ul className="space-y-4 text-sm font-mono text-muted-foreground uppercase tracking-wider">
-            <li><Link href="/support" className="hover:text-primary transition-colors">Contact Command</Link></li>
-            <li><Link href="/pages/faq" className="hover:text-primary transition-colors">Intel (FAQ)</Link></li>
-            <li><Link href="/pages/shipping-policy" className="hover:text-primary transition-colors">Deployment</Link></li>
-            <li><Link href="/pages/return-policy" className="hover:text-primary transition-colors">Returns</Link></li>
-          </ul>
+        <FooterColumn
+          title="Shop"
+          links={[
+            ['/category/lifting-straps', 'Lifting straps'],
+            ['/category/wrist-wraps', 'Wrist wraps'],
+            ['/products', 'All designs'],
+            ['/cart', 'Cart'],
+          ]}
+        />
+        <FooterColumn
+          title="Help"
+          links={[
+            ['/support', 'Contact us'],
+            ['/pages/faq', 'FAQ'],
+            ['/pages/shipping-policy', 'Shipping'],
+            ['/pages/return-policy', 'Returns'],
+          ]}
+        />
+      </div>
+
+      <div className="mx-auto max-w-[1440px] px-5 md:px-12" aria-hidden="true">
+        <div className="text-outline select-none whitespace-nowrap font-display text-[19vw] leading-[0.85] md:text-[13vw]">
+          {SITE.businessName}
         </div>
       </div>
-      <div className="container mx-auto px-6 md:px-12 mt-20 pt-8 border-t border-white/5 text-xs font-mono text-muted-foreground flex flex-col md:flex-row justify-between items-center uppercase tracking-widest">
-        <p>&copy; {new Date().getFullYear()} {SITE.businessName}. All rights reserved.</p>
-        <div className="flex gap-8 mt-6 md:mt-0">
-          <Link href="/pages/privacy" className="hover:text-white transition-colors">Privacy</Link>
-          <Link href="/pages/terms" className="hover:text-white transition-colors">Terms</Link>
+
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-3 border-t border-paper/10 px-5 py-6 text-sm text-haze md:flex-row md:items-center md:justify-between md:px-12">
+        <p>
+          © {year} {SITE.businessName}. Checkout is handled securely by Shopify.
+        </p>
+        <div className="flex gap-6">
+          <Link href="/pages/privacy" className="hover:text-paper">
+            Privacy
+          </Link>
+          <Link href="/pages/terms" className="hover:text-paper">
+            Terms
+          </Link>
         </div>
       </div>
     </footer>
+  );
+}
+
+function FooterColumn({ title, links }: { title: string; links: [string, string][] }) {
+  return (
+    <div>
+      <h2 className="font-display text-lg">{title}</h2>
+      <ul className="mt-4 space-y-3">
+        {links.map(([href, label]) => (
+          <li key={href}>
+            <Link href={href} className="text-haze transition-colors hover:text-paper">
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

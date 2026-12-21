@@ -1,246 +1,442 @@
-import { useListShopProducts, ShopProduct } from '@workspace/api-client-react';
-import { ProductCard } from '@/components/ProductCard';
-import { motion } from 'framer-motion';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { Link } from 'wouter';
-import { ArrowRight, Play, ShieldCheck, Truck, Lock } from 'lucide-react';
-import { formatPrice, getProductImage } from '@/lib/utils';
-import { CATEGORIES, categorizeProduct, CategoryDef } from '@/lib/categories';
+import { ShieldCheck, Sparkles, Ruler, Truck } from 'lucide-react';
+import {
+  useListFeaturedShopProducts,
+  getListFeaturedShopProductsQueryKey,
+  type ShopProduct,
+} from '@workspace/api-client-react';
+import { CATEGORIES, categorizeProduct, getCategory, type CategoryDef } from '@/lib/categories';
+import {
+  fromPrice,
+  joinList,
+  moneyShort,
+  pickProduct,
+  priceLabel,
+  productsInCategory,
+  sizesOffered,
+  useAllProducts,
+} from '@/lib/shop';
+import { getProductImage } from '@/lib/utils';
+import { SITE } from '@/content/site';
+import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
+import { ProductPhoto, shopifySized } from '@/components/ProductPhoto';
+import { KanjiMark } from '@/components/KanjiMark';
+import { RisingText } from '@/components/RisingText';
+import { ShopUnavailable } from '@/components/ShopUnavailable';
 
-function HomeCategoryPanel({ category, image, testId, delay, products }: { category: CategoryDef, image: string, testId: string, delay: number, products: ShopProduct[] }) {
-  const minPrice = Math.min(...products.map(p => p.priceMinInCents).filter(p => p > 0));
-  const hasValidPrice = minPrice > 0 && minPrice !== Infinity;
-  
+export default function Home() {
+  const { data, isLoading, isError } = useAllProducts();
+  const products = data?.products ?? [];
+  const straps = productsInCategory(products, 'lifting-straps');
+  const wraps = productsInCategory(products, 'wrist-wraps');
+
   return (
-    <Link href={`/category/${category.slug}`} data-testid={testId} className="block w-full group relative cursor-pointer">
-      <motion.div 
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0, transition: { duration: 0.8, delay, ease: "easeOut" } }}
-        whileHover={{ y: -12, scale: 1.02 }}
-        whileTap={{ scale: 0.97 }}
-        transition={{ type: "spring", stiffness: 260, damping: 13 }}
-        className="flex flex-col items-center w-full"
+    <div className="overflow-hidden">
+      <Hero products={products} straps={straps} wraps={wraps} loading={isLoading} />
+
+      {isError ? (
+        <div className="px-5 md:px-12">
+          <ShopUnavailable />
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <MarqueeRow products={wraps} shape="wide" loading={isLoading} />
+          <MarqueeRow products={straps} shape="tall" reverse loading={isLoading} />
+        </div>
+      )}
+
+      <Perks sizes={sizesOffered(products)} />
+
+      <section className="mx-auto max-w-[1440px] px-5 pt-20 md:px-12 md:pt-24">
+        <h2 className="section-title">Pick your gear</h2>
+        <p className="mt-2 max-w-xl text-haze">
+          Straps lock your grip on pulls. Wraps keep your wrists stacked on presses.
+        </p>
+        <div className="mt-9 grid gap-5 md:grid-cols-2 md:gap-7">
+          <CategorySign
+            category={CATEGORIES[0]!}
+            products={straps}
+            art={pickProduct(straps, SITE.home.strapsPanel)}
+            loading={isLoading}
+          />
+          <CategorySign
+            category={CATEGORIES[1]!}
+            products={wraps}
+            art={pickProduct(wraps, SITE.home.wrapsPanel)}
+            loading={isLoading}
+          />
+        </div>
+      </section>
+
+      <NewestDesigns total={products.length} />
+    </div>
+  );
+}
+
+/* ── Hero ─────────────────────────────────────────────────────────────────── */
+
+function Hero({
+  products,
+  straps,
+  wraps,
+  loading,
+}: {
+  products: ShopProduct[];
+  straps: ShopProduct[];
+  wraps: ShopProduct[];
+  loading: boolean;
+}) {
+  const stackRef = useRef<HTMLDivElement>(null);
+  useParallax(stackRef);
+
+  const main = pickProduct(straps.length ? straps : products, SITE.home.heroMain);
+  const used = new Set(main ? [main.handle] : []);
+  const sideA = pickProduct(wraps.length ? wraps : products, SITE.home.heroSide[0], used);
+  if (sideA) used.add(sideA.handle);
+  const sideB = pickProduct(wraps.length ? wraps : products, SITE.home.heroSide[1], used);
+
+  return (
+    <section className="relative isolate mx-auto grid max-w-[1440px] items-center gap-6 px-5 pb-14 pt-4 md:grid-cols-2 md:px-12 md:pb-20 md:pt-12 md:min-h-[640px]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            'radial-gradient(620px 440px at 75% 45%, rgba(255,79,163,0.30), transparent 70%), radial-gradient(520px 380px at 8% 95%, rgba(63,230,224,0.14), transparent 70%)',
+          maskImage: 'linear-gradient(to bottom, black 70%, transparent)',
+          WebkitMaskImage: 'linear-gradient(to bottom, black 70%, transparent)',
+        }}
+      />
+
+      <div className="relative z-10">
+        <h1
+          className="font-display text-[clamp(56px,8.4vw,128px)] leading-[0.92]"
+          style={{ textShadow: '0 0 40px rgba(255,79,163,0.45)' }}
+        >
+          <RisingText lines={['Beyond', 'strength.']} />
+        </h1>
+        <p
+          className="fade-in mt-5 max-w-[30em] text-[17px] text-haze md:mt-7 md:text-xl"
+          style={{ animationDelay: '0.9s' }}
+        >
+          Lifting straps and wrist wraps covered in original anime-inspired art. Built for heavy pulls, made to be seen.
+        </p>
+        <div className="fade-in mt-8 flex flex-wrap gap-3.5" style={{ animationDelay: '1.1s' }}>
+          <Link href="/category/lifting-straps" className="btn btn-primary">
+            Shop lifting straps
+          </Link>
+          <Link href="/category/wrist-wraps" className="btn btn-ghost">
+            Shop wrist wraps
+          </Link>
+        </div>
+      </div>
+
+      <div
+        ref={stackRef}
+        className="relative order-first h-[380px] [perspective:1200px] md:order-none md:mr-[84px] md:h-[520px]"
       >
-        {/* The Card */}
-        <div className="relative w-full aspect-[4/3] md:aspect-video border border-white/10 bg-black overflow-hidden red-underglow mb-6">
-          {/* A blurred copy fills unused space without cropping the real image. */}
-          <img
-            src={image}
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl opacity-60 z-0"
-          />
-          <div className="absolute inset-0 scanlines opacity-30 z-20 pointer-events-none mix-blend-overlay" />
-          
-          <img
-            src={image}
-            className="absolute inset-0 w-full h-full object-contain z-[1] group-hover:scale-105 transition-transform duration-700 ease-out"
-            alt={category.name}
-          />
+        <StackCard
+          product={sideA}
+          loading={loading}
+          depth={18}
+          delay={0.25}
+          className="left-[2%] top-5 z-[2] h-[140px] w-[210px] opacity-90 md:h-[220px] md:w-[330px]"
+        />
+        <StackCard
+          product={sideB}
+          loading={loading}
+          depth={12}
+          delay={0.65}
+          className="bottom-2.5 right-0 z-[2] h-[140px] w-[210px] opacity-90 md:h-[220px] md:w-[330px]"
+        />
+        <StackCard
+          product={main}
+          loading={loading}
+          depth={34}
+          delay={0.45}
+          labelled
+          className="left-1/2 top-[30px] z-[3] -ml-[105px] h-[310px] w-[210px] md:top-10 md:-ml-[150px] md:h-[440px] md:w-[300px]"
+          ring
+        />
+      </div>
 
-          <div className="absolute inset-0 bg-black/25 group-hover:bg-black/5 transition-colors duration-700 z-10" />
+      <div
+        className="absolute right-1.5 top-1 w-[34px] text-sakura/70 md:right-5 md:top-9 md:w-[60px]"
+        aria-hidden="true"
+      >
+        <KanjiMark className="h-auto w-full" strokeWidth={30} />
+      </div>
+    </section>
+  );
+}
 
-          {/* Hover border effect inside the panel */}
-          <div className="absolute inset-0 border-[0px] border-primary/0 group-hover:border-[4px] group-hover:border-primary transition-all duration-500 z-30 pointer-events-none" />
-
-          {/* Commerce Chips */}
-          <div className="absolute top-4 right-4 z-40 flex flex-col items-end gap-2 pointer-events-none">
-            <div className="bg-black/80 border border-white/20 text-white px-2 py-1 font-mono text-[10px] uppercase tracking-widest backdrop-blur-md">
-              {products.length} Design{products.length === 1 ? '' : 's'}
-            </div>
-            {hasValidPrice && (
-              <div className="bg-black/80 border border-primary/50 text-primary px-2 py-1 font-mono text-[10px] uppercase tracking-widest backdrop-blur-md">
-                From {formatPrice(minPrice)}
-              </div>
+function StackCard({
+  product,
+  loading,
+  depth,
+  delay,
+  className,
+  labelled = false,
+  ring = false,
+}: {
+  product: ShopProduct | undefined;
+  loading: boolean;
+  depth: number;
+  delay: number;
+  className: string;
+  labelled?: boolean;
+  ring?: boolean;
+}) {
+  const category = product ? getCategory(categorizeProduct(product)) : undefined;
+  return (
+    // Outer element runs the "deal in" animation; the inner one follows the mouse.
+    <div className={`deal-in absolute ${className}`} style={{ animationDelay: `${delay}s` }}>
+      <div
+        data-depth={depth}
+        className="h-full w-full transition-transform duration-200 ease-out will-change-transform"
+      >
+        {product ? (
+          <Link
+            href={`/products/${product.handle}`}
+            className="relative block h-full w-full overflow-hidden rounded-[26px] shadow-[0_30px_80px_rgba(0,0,0,0.5)]"
+            style={ring ? { boxShadow: '0 0 0 2px #ff4fa3, 0 30px 100px rgba(255,79,163,0.4)' } : undefined}
+            aria-label={product.title}
+          >
+            <img
+              src={shopifySized(getProductImage(product.handle, product.imageUrl), 800)}
+              alt=""
+              className="h-full w-full object-cover"
+              fetchPriority={labelled ? 'high' : 'auto'}
+            />
+            {labelled && (
+              <span className="absolute bottom-3.5 left-3.5 right-3.5 rounded-[14px] bg-paper px-3.5 py-2.5 leading-tight text-night md:right-auto">
+                <strong className="block font-display text-[15px] font-normal md:text-[17px]">{product.title}</strong>
+                <span className="text-[13px] font-medium md:text-sm">
+                  {category?.name} · {priceLabel(product)}
+                </span>
+              </span>
             )}
-          </div>
+          </Link>
+        ) : (
+          <div className={`h-full w-full rounded-[26px] ${loading ? 'skeleton' : 'bg-plum'}`} />
+        )}
+      </div>
+    </div>
+  );
+}
 
-          {/* Center Play / Shop Now button inside the card */}
-          <div className="absolute inset-0 z-40 flex flex-col items-center justify-center p-6 text-center">
-            <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-primary/90 flex flex-col items-center justify-center text-black backdrop-blur-sm shadow-[0_0_30px_rgba(255,0,0,0.8)] opacity-0 scale-50 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300">
-               <span className="font-display font-bold uppercase tracking-widest text-xs md:text-sm mb-1">Shop</span>
-               <Play className="w-6 h-6 md:w-8 md:h-8 fill-current" />
-            </div>
-          </div>
-        </div>
+/** Cards drift with the mouse (desktop only, off for reduced motion). */
+function useParallax(ref: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!fine || reduced) return;
+    let frame = 0;
+    const onMove = (e: PointerEvent) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const x = e.clientX / window.innerWidth - 0.5;
+        const y = e.clientY / window.innerHeight - 0.5;
+        root.querySelectorAll<HTMLElement>('[data-depth]').forEach((el) => {
+          const d = Number(el.dataset.depth);
+          el.style.transform = `translate(${x * d}px, ${y * d}px) rotateY(${x * 8}deg) rotateX(${-y * 8}deg)`;
+        });
+      });
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      cancelAnimationFrame(frame);
+    };
+  }, [ref]);
+}
 
-        {/* Labels Beneath */}
-        <div className="text-center w-full">
-           <h2 className="text-3xl md:text-5xl font-display font-bold uppercase tracking-[0.2em] text-white group-hover:text-primary transition-colors duration-300 glitch-text" data-text={category.name}>
-             {category.name}
-           </h2>
-           <p className="font-mono text-xs md:text-sm text-muted-foreground uppercase tracking-widest mt-3 opacity-80 group-hover:opacity-100 group-hover:text-white transition-colors duration-300">
-             {category.tagline}
-           </p>
-        </div>
-      </motion.div>
+/* ── Marquee rows ─────────────────────────────────────────────────────────── */
+
+function MarqueeRow({
+  products,
+  shape,
+  reverse = false,
+  loading,
+}: {
+  products: ShopProduct[];
+  shape: 'wide' | 'tall';
+  reverse?: boolean;
+  loading: boolean;
+}) {
+  const tile =
+    shape === 'wide'
+      ? 'h-[146px] w-[220px] md:h-[200px] md:w-[300px]'
+      : 'h-[210px] w-[140px] md:h-[270px] md:w-[180px]';
+  if (loading) {
+    return (
+      <div className="flex gap-4 overflow-hidden px-5">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className={`skeleton flex-none rounded-[20px] ${tile}`} />
+        ))}
+      </div>
+    );
+  }
+  if (products.length === 0) return null;
+  // Repeat short lists so the row is always wider than the screen, then double it for a seamless loop.
+  const base = products.length < 8 ? [...products, ...products, ...products] : products;
+  const items = [...base, ...base];
+  const speed = Math.max(30, base.length * 4.5);
+  return (
+    <div className="marquee py-1.5">
+      <div
+        className="flex w-max gap-4 animate-marquee"
+        style={
+          { '--marquee-duration': `${speed}s`, animationDirection: reverse ? 'reverse' : 'normal' } as CSSProperties
+        }
+      >
+        {items.map((p, i) => {
+          const duplicate = i >= base.length;
+          return (
+            <Link
+              key={`${p.id}-${i}`}
+              href={`/products/${p.handle}`}
+              className={`group relative flex-none overflow-hidden rounded-[20px] bg-plum ${tile}`}
+              tabIndex={duplicate ? -1 : undefined}
+              aria-hidden={duplicate ? true : undefined}
+            >
+              <img
+                src={shopifySized(getProductImage(p.handle, p.imageUrl), 600)}
+                alt=""
+                loading="lazy"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"
+              />
+              <span className="absolute bottom-2.5 left-2.5 max-w-[calc(100%-20px)] truncate rounded-full bg-night/80 px-3 py-1 text-[13px] font-bold backdrop-blur-md md:text-sm">
+                {p.title}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ── Perks ────────────────────────────────────────────────────────────────── */
+
+function Perks({ sizes }: { sizes: string[] }) {
+  const perks = [
+    {
+      icon: Sparkles,
+      title: 'Original art',
+      text: 'Anime- and movie-inspired designs you won’t see on anyone else’s bar.',
+    },
+    {
+      icon: Ruler,
+      title: 'Your size',
+      text:
+        sizes.length > 1 ? `Every design comes in ${joinList(sizes)}.` : 'Pick the size that fits you on each design.',
+    },
+    SITE.freeShippingThresholdCents
+      ? {
+          icon: Truck,
+          title: `Free shipping over ${moneyShort(SITE.freeShippingThresholdCents)}`,
+          text: 'We ship worldwide. Rates for smaller orders are shown at checkout.',
+        }
+      : { icon: Truck, title: 'Ships worldwide', text: 'Shipping options and rates are shown at checkout.' },
+    {
+      icon: ShieldCheck,
+      title: 'Secure checkout',
+      text: 'Payment is handled by Shopify, so your card details never touch our site.',
+    },
+  ];
+  return (
+    <section className="mx-auto max-w-[1440px] px-5 pt-16 md:px-12 md:pt-20">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {perks.map(({ icon: Icon, title, text }, i) => (
+          <li key={title} className="rounded-3xl bg-plum/60 p-6 ring-1 ring-paper/5">
+            <Icon className={`h-7 w-7 ${i % 2 ? 'text-sakura' : 'text-aqua'}`} aria-hidden="true" />
+            <h3 className="mt-4 text-lg">{title}</h3>
+            <p className="mt-1.5 text-[15px] leading-relaxed text-haze">{text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/* ── Category signboards ──────────────────────────────────────────────────── */
+
+function CategorySign({
+  category,
+  products,
+  art,
+  loading,
+}: {
+  category: CategoryDef;
+  products: ShopProduct[];
+  art: ShopProduct | undefined;
+  loading: boolean;
+}) {
+  const aqua = category.accent === 'aqua';
+  const count = products.length;
+  const price = fromPrice(products);
+  return (
+    <Link
+      href={`/category/${category.slug}`}
+      data-testid={`sign-${category.slug}`}
+      className={`flicker-on-hover group relative isolate flex min-h-[280px] flex-col justify-end overflow-hidden rounded-[28px] p-6 transition-shadow duration-300 md:min-h-[400px] md:p-8 ${
+        aqua
+          ? 'shadow-[inset_0_0_0_2px_rgba(63,230,224,0.5)] hover:shadow-[inset_0_0_0_3px_#3fe6e0,0_0_70px_rgba(63,230,224,0.35)]'
+          : 'shadow-[inset_0_0_0_2px_rgba(255,79,163,0.5)] hover:shadow-[inset_0_0_0_3px_#ff4fa3,0_0_70px_rgba(255,79,163,0.35)]'
+      }`}
+    >
+      {art ? (
+        <ProductPhoto
+          src={getProductImage(art.handle, art.imageUrl)}
+          alt=""
+          className="absolute inset-0 -z-20"
+          imgClassName="transition-transform duration-700 group-hover:scale-105"
+        />
+      ) : (
+        <div className={`absolute inset-0 -z-20 ${loading ? 'skeleton' : 'bg-plum'}`} />
+      )}
+      <div
+        className="absolute inset-0 -z-10"
+        style={{
+          background: 'linear-gradient(180deg, rgba(18,12,43,0) 25%, rgba(18,12,43,0.6) 55%, rgba(18,12,43,0.96) 88%)',
+        }}
+      />
+      <h3 className="text-[34px] [text-shadow:0_2px_18px_rgba(18,12,43,0.9)] md:text-5xl">{category.name}</h3>
+      <p className="mt-2 text-haze [text-shadow:0_2px_18px_rgba(18,12,43,0.9)]">{category.tagline}</p>
+      <div className="mt-4 flex flex-wrap gap-2.5">
+        {count > 0 && <span className="chip">{count} designs</span>}
+        {price && <span className={`chip ${aqua ? 'bg-aqua text-night' : 'bg-sakura text-night'}`}>From {price}</span>}
+      </div>
     </Link>
   );
 }
 
-export default function Home() {
-  const { data, isLoading: productsLoading } = useListShopProducts({ limit: 50 });
+/* ── Newest designs ───────────────────────────────────────────────────────── */
 
-  const products = data?.products || [];
-  const wristWraps = products.filter(p => categorizeProduct(p) === 'wrist-wraps');
-  const liftingStraps = products.filter(p => categorizeProduct(p) === 'lifting-straps');
-  const nightOps = products.find(p => p.title.toLowerCase() === 'night ops');
-  const lightningFury = products.find(p => p.title.toLowerCase() === 'lightning fury');
-
-  const liftingImage =
-    nightOps?.imageUrl || liftingStraps[0]?.imageUrl || getProductImage('neon-japan');
-  const wristImage =
-    lightningFury?.imageUrl || wristWraps[0]?.imageUrl || getProductImage('cyberpunk-girl');
-
-  if (productsLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-black">
-        <div className="w-16 h-16 border-t-2 border-primary rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
-  const tickerItems = [
-    "FREE WORLDWIDE SHIPPING OVER $75",
-    "NEW DROPS INCOMING",
-    "EP-01 LIFTING STRAPS",
-    "EP-02 WRIST WRAPS",
-    "BUILT FOR HEAVY PULLS",
-  ];
-
+function NewestDesigns({ total }: { total: number }) {
+  // "featured" tag in Shopify, else the four newest products.
+  const { data, isLoading, isError } = useListFeaturedShopProducts({
+    query: { staleTime: 60_000, queryKey: getListFeaturedShopProductsQueryKey() },
+  });
+  const products = (data ?? []).slice(0, 4);
+  if (isError) return null;
   return (
-    <div className="bg-black">
-      {/* 2-Panel Cinematic Hero */}
-      <section className="min-h-[90vh] bg-black pt-24 pb-20 flex flex-col justify-center border-b border-white/5 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,0,0,0.1),transparent_60%)] pointer-events-none" />
-        
-        <div className="w-full max-w-[1800px] mx-auto px-6 lg:px-12 relative z-10">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-20 items-center">
-            <HomeCategoryPanel category={CATEGORIES[0]} image={liftingImage} testId="hero-lifting-straps" delay={0.2} products={liftingStraps} />
-            <HomeCategoryPanel category={CATEGORIES[1]} image={wristImage} testId="hero-wrist-wraps" delay={0.4} products={wristWraps} />
-          </div>
-        </div>
-
-        <motion.div 
-          className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-muted-foreground"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.5, duration: 1 }}
-        >
-          <span className="font-mono text-[10px] uppercase tracking-[0.3em]">Scroll for Intel</span>
-          <ArrowRight className="w-4 h-4 rotate-90 animate-bounce" />
-        </motion.div>
-      </section>
-
-      {/* Infinite Marquee Ticker */}
-      <div className="w-full overflow-hidden bg-primary py-3 flex relative z-20 border-y border-white/10">
-        <motion.div 
-          className="flex whitespace-nowrap"
-          animate={{ x: ["0%", "-50%"] }}
-          transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
-        >
-          {/* Double the items for seamless loop */}
-          {[...tickerItems, ...tickerItems, ...tickerItems, ...tickerItems].map((item, i) => (
-            <div key={i} className="flex items-center">
-              <span className="text-black font-display font-bold uppercase tracking-[0.2em] text-sm md:text-base px-8">
-                {item}
-              </span>
-              <span className="text-black/50 text-xl font-black">·</span>
-            </div>
-          ))}
-        </motion.div>
+    <section className="mx-auto max-w-[1440px] px-5 pt-20 md:px-12 md:pt-24">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h2 className="section-title">Newest designs</h2>
+        <Link href="/products" className="font-bold text-aqua underline-offset-4 hover:underline">
+          {total ? `See all ${total} designs` : 'See all designs'}
+        </Link>
       </div>
-
-      {/* Compact Trust/Benefit Strip */}
-      <section className="py-12 bg-black border-b border-white/5 relative z-20">
-        <div className="container mx-auto px-6 max-w-5xl">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
-            <div className="flex flex-col items-center">
-              <ShieldCheck className="w-8 h-8 text-primary mb-3" />
-              <h4 className="text-white font-display font-bold uppercase tracking-[0.1em] text-sm mb-1">Secure Checkout</h4>
-              <p className="text-muted-foreground font-mono text-[10px] uppercase tracking-widest">Encrypted by Shopify</p>
-            </div>
-            <div className="flex flex-col items-center">
-              <Truck className="w-8 h-8 text-primary mb-3" />
-              <h4 className="text-white font-display font-bold uppercase tracking-[0.1em] text-sm mb-1">Global Deploy</h4>
-              <p className="text-muted-foreground font-mono text-[10px] uppercase tracking-widest">Worldwide Shipping</p>
-            </div>
-            <div className="flex flex-col items-center">
-              <Lock className="w-8 h-8 text-primary mb-3" />
-              <h4 className="text-white font-display font-bold uppercase tracking-[0.1em] text-sm mb-1">Built For War</h4>
-              <p className="text-muted-foreground font-mono text-[10px] uppercase tracking-widest">Heavy Pull Rated</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Gear (Shoppable Product Row) */}
-      <section className="py-24 relative z-20 bg-black border-b border-white/5">
-        <div className="container mx-auto px-6 md:px-12">
-          <div className="flex flex-col md:flex-row justify-between items-end mb-16 gap-6">
-            <motion.div
-              initial={{ opacity: 0, x: -50 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-            >
-              <h2 className="text-3xl md:text-5xl font-display font-bold uppercase tracking-[0.2em] text-white glitch-text" data-text="LATEST DROPS">
-                LATEST DROPS
-              </h2>
-              <div className="w-24 h-1 bg-primary mt-6 shadow-[0_0_10px_rgba(255,0,0,0.8)]" />
-            </motion.div>
-            <Link href="/products" className="font-mono text-sm uppercase tracking-widest text-muted-foreground hover:text-primary transition-colors flex items-center gap-2 group">
-              ALL GEAR <ArrowRight className="w-4 h-4 group-hover:translate-x-2 transition-transform" />
-            </Link>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 gap-y-12">
-            {products.slice(0, 4).map((product, index) => (
-              <motion.div 
-                key={product.id}
-                initial={{ opacity: 0, y: 50 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-50px" }}
-                transition={{ duration: 0.6, delay: index * 0.1 }}
-              >
-                <ProductCard product={product} />
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Philosophy / Cinematic Banner */}
-      <section className="py-24 relative overflow-hidden bg-black">
-        <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 scanlines opacity-50 z-20 pointer-events-none" />
-          <motion.img 
-            src={getProductImage('ninja-fire')} 
-            className="w-full h-full object-cover opacity-40" 
-            alt="Background" 
-            initial={{ scale: 1 }}
-            whileInView={{ scale: 1.1 }}
-            transition={{ duration: 10, ease: "linear" }}
-            viewport={{ once: false }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black z-10" />
-        </div>
-        <div className="container mx-auto px-6 md:px-12 relative z-20">
-          <motion.div 
-            className="max-w-3xl mx-auto text-center border border-primary/20 bg-black/80 backdrop-blur-xl p-10 md:p-16 shadow-[0_0_50px_rgba(255,0,0,0.15)] red-underglow"
-            initial={{ opacity: 0, y: 50 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-          >
-            <h2 className="text-3xl md:text-5xl font-display font-bold uppercase tracking-[0.2em] text-white mb-6 glitch-text" data-text="More Than A Strap">
-              More Than A Strap
-            </h2>
-            <div className="w-16 h-1 bg-primary mx-auto mb-6 shadow-[0_0_10px_rgba(255,0,0,0.8)]" />
-            <p className="font-mono text-muted-foreground leading-relaxed tracking-widest uppercase text-xs md:text-sm">
-              Original cinematic frames woven with military-grade materials. Engineered for extreme tension. When you wrap the bar, step into another universe.
-            </p>
-          </motion.div>
-        </div>
-      </section>
-    </div>
+      <div className="mt-9 grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
+        {isLoading
+          ? Array.from({ length: 4 }, (_, i) => <ProductCardSkeleton key={i} />)
+          : products.map((p) => <ProductCard key={p.id} product={p} />)}
+      </div>
+    </section>
   );
 }

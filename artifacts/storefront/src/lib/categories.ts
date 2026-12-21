@@ -11,10 +11,14 @@ export type CategorySlug = 'lifting-straps' | 'wrist-wraps';
 
 export interface CategoryDef {
   slug: CategorySlug;
+  /** Name as shown on the site (sentence case). */
   name: string;
-  /** Short cinematic unit code used as a design accent, e.g. "EP-01". */
-  code: string;
+  /** What it's for, in a few words. */
   tagline: string;
+  /** A sentence or two shown at the top of the category page. */
+  intro: string;
+  /** Neon accent used for this category's panels and highlights. */
+  accent: 'aqua' | 'sakura';
   /** Shopify "Product type" value that assigns a product to this category. */
   productType: string;
 }
@@ -22,16 +26,18 @@ export interface CategoryDef {
 export const CATEGORIES: CategoryDef[] = [
   {
     slug: 'lifting-straps',
-    name: 'Lifting Straps',
-    code: 'EP-01',
-    tagline: 'Cinematic straps. Maximum grip. Zero compromise.',
+    name: 'Lifting straps',
+    tagline: 'For deadlifts, rows and shrugs.',
+    intro: 'Straps lock your grip to the bar, so your back and legs can keep pulling after your hands would quit.',
+    accent: 'aqua',
     productType: 'Lifting Straps',
   },
   {
     slug: 'wrist-wraps',
-    name: 'Wrist Wraps',
-    code: 'EP-02',
-    tagline: 'Lock in your wrists. Lift with conviction.',
+    name: 'Wrist wraps',
+    tagline: 'For bench, overhead and dips.',
+    intro: 'Wraps keep your wrists stacked and supported under heavy presses.',
+    accent: 'sakura',
     productType: 'Wrist Wraps',
   },
 ];

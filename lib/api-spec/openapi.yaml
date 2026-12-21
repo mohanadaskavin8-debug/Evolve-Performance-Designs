@@ -4,7 +4,7 @@ info:
   title: Api
   version: 0.2.0
   description: >-
-    Evolve Performance API — storefront reads products, collections, cart and
+    EP Gear API — storefront reads products, collections, cart and
     checkout from the owner's Shopify store (server-side Storefront API).
     Content pages live in the storefront code; there is no database.
 servers:
@@ -364,7 +364,7 @@ components:
     # ── Shop ──────────────────────────────────────────────────────────────────
     ShopProduct:
       type: object
-      required: [id, handle, title, priceMinInCents, priceMaxInCents, availableForSale, tags]
+      required: [id, handle, title, priceMinInCents, priceMaxInCents, availableForSale, tags, variants]
       properties:
         id:
           type: string
@@ -384,6 +384,14 @@ components:
           type: ["integer", "null"]
         imageUrl:
           type: ["string", "null"]
+        secondaryImageUrl:
+          type: ["string", "null"]
+          description: The product's second photo, shown when a card is hovered
+        variants:
+          type: array
+          description: Sizes/options, so cards can add a size to the cart directly
+          items:
+            $ref: "#/components/schemas/ShopVariant"
         theme:
           type: ["string", "null"]
           description: First non-"featured" product tag, used for theme filtering

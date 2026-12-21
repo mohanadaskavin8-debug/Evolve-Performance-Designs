@@ -1,34 +1,35 @@
-import { useRoute } from 'wouter';
+import { Link, useRoute } from 'wouter';
+import { ArrowRight } from 'lucide-react';
 import { CONTENT_PAGES } from '@/content/pages';
+import { PageIntro } from '@/components/PageIntro';
+import NotFound from '@/pages/not-found';
 
 export default function ContentPage() {
   const [, params] = useRoute('/pages/:pageKey');
   const pageKey = params?.pageKey || '';
   const page = Object.hasOwn(CONTENT_PAGES, pageKey) ? CONTENT_PAGES[pageKey] : undefined;
 
-  if (!page) {
-    return (
-      <div className="min-h-screen pt-32 bg-background text-center flex flex-col items-center">
-        <h1 className="text-3xl font-display font-bold uppercase tracking-widest text-white mb-4">404 - Document Redacted</h1>
-        <p className="font-mono text-muted-foreground uppercase tracking-widest">The intel you are looking for does not exist.</p>
-      </div>
-    );
-  }
+  if (!page) return <NotFound />;
 
   return (
-    <div className="min-h-screen bg-background pt-32 pb-24">
-      <div className="container mx-auto px-6 md:px-12 max-w-4xl">
-        <h1 className="text-4xl md:text-5xl font-display font-bold uppercase tracking-[0.2em] text-white mb-6">
-          {page.title}
-        </h1>
-        <div className="w-24 h-1 bg-primary mb-16" />
-
-        <div className="border border-white/10 bg-white/[0.02] p-8 md:p-12">
+    <div className="pb-24">
+      <PageIntro title={page.title} accent="aqua" />
+      <div className="mx-auto max-w-[1440px] px-5 md:px-12">
+        <article
+          className="fade-in max-w-3xl rounded-3xl bg-plum/70 p-6 ring-1 ring-paper/10 md:p-12"
+          style={{ animationDelay: '0.3s' }}
+        >
           {/* Trusted HTML maintained in src/content/pages.ts */}
           <div
-            className="prose prose-invert prose-p:font-mono prose-p:text-muted-foreground prose-p:leading-relaxed prose-headings:font-display prose-headings:uppercase prose-headings:tracking-widest prose-a:text-primary max-w-none"
+            className="prose prose-invert max-w-none text-[17px] prose-headings:font-display prose-headings:font-normal prose-headings:text-paper prose-h2:mb-3 prose-h2:mt-10 prose-h2:text-2xl first:prose-h2:mt-0 prose-p:leading-relaxed prose-p:text-haze prose-a:text-aqua prose-strong:text-paper"
             dangerouslySetInnerHTML={{ __html: page.body }}
           />
+        </article>
+        <div className="mt-8 flex max-w-3xl flex-wrap items-center justify-between gap-4 rounded-3xl p-1">
+          <p className="text-haze">Still have a question?</p>
+          <Link href="/support" className="btn btn-ghost">
+            Contact us <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </div>

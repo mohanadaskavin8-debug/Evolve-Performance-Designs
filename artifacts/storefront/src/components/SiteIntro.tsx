@@ -1,43 +1,43 @@
 import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useLocation } from 'wouter';
+import { AnimatePresence, motion } from 'framer-motion';
+import { SITE } from '@/content/site';
+import { KanjiMark } from '@/components/KanjiMark';
 
+const INTRO_MS = 2500;
+
+/**
+ * ~2.5s logo intro on every full page load. Skipped with ?intro=0 (tests,
+ * screenshots) and for visitors who prefer reduced motion.
+ */
 export function SiteIntro() {
   const [show, setShow] = useState(false);
-  const [location] = useLocation();
 
   useEffect(() => {
-    // Only run on initial load, not subsequent route changes
-    // Check if we should skip intro
-    const params = new URLSearchParams(window.location.search);
-    const skipIntro = params.get('intro') === '0';
+    const skipIntro = new URLSearchParams(window.location.search).get('intro') === '0';
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (skipIntro || reducedMotion) return;
 
-    if (skipIntro || reducedMotion) {
-      setShow(false);
-      return;
-    }
-
-    // Lock body scroll and make the app behind the overlay inert
-    // (no keyboard focus / clicks on invisible content while the intro plays)
+    // Lock scrolling and make the page behind the overlay inert while it plays.
     const appRoot = document.querySelector('[data-site-root]');
     document.body.style.overflow = 'hidden';
     appRoot?.setAttribute('inert', '');
     setShow(true);
 
-    // Unmount after 2.5s
-    const timer = setTimeout(() => {
-      setShow(false);
-      document.body.style.overflow = '';
-      appRoot?.removeAttribute('inert');
-    }, 2500);
-
-    return () => {
-      clearTimeout(timer);
+    const release = () => {
       document.body.style.overflow = '';
       appRoot?.removeAttribute('inert');
     };
+    const timer = setTimeout(() => {
+      setShow(false);
+      release();
+    }, INTRO_MS);
+    return () => {
+      clearTimeout(timer);
+      release();
+    };
   }, []);
+
+  const letters = [...SITE.businessName];
 
   return (
     <AnimatePresence>
@@ -46,83 +46,66 @@ export function SiteIntro() {
           data-testid="site-intro"
           role="presentation"
           aria-hidden="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black overflow-hidden"
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-night"
           initial={{ opacity: 1 }}
-          exit={{ opacity: 0, scale: 1.5, filter: 'blur(10px)' }}
-          transition={{ duration: 0.4, ease: "easeInOut" }}
+          exit={{ opacity: 0, scale: 1.08, filter: 'blur(8px)' }}
+          transition={{ duration: 0.45, ease: 'easeInOut' }}
         >
-          {/* Faint scanline flicker */}
-          <div className="absolute inset-0 scanlines opacity-30 mix-blend-overlay" />
-          
-          {/* Letterbox top */}
-          <motion.div 
-            className="absolute top-0 left-0 w-full h-16 bg-black z-10"
-            initial={{ y: 0 }}
-            animate={{ y: "-100%" }}
-            transition={{ delay: 2.1, duration: 0.4, ease: "easeIn" }}
-          />
-          {/* Letterbox bottom */}
-          <motion.div 
-            className="absolute bottom-0 left-0 w-full h-16 bg-black z-10"
-            initial={{ y: 0 }}
-            animate={{ y: "100%" }}
-            transition={{ delay: 2.1, duration: 0.4, ease: "easeIn" }}
+          {/* Neon haze */}
+          <motion.div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(520px 380px at 50% 45%, rgba(255,79,163,0.35), transparent 70%), radial-gradient(420px 300px at 20% 90%, rgba(63,230,224,0.16), transparent 70%)',
+            }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 1.2 }}
           />
 
           <motion.div
-            className="relative flex flex-col items-center justify-center"
-            initial={{ scale: 0.92, opacity: 0, filter: "brightness(0.5) blur(4px)" }}
-            animate={{ scale: 1, opacity: 1, filter: "brightness(1) blur(0px)" }}
-            transition={{ duration: 1.2, ease: "easeOut" }}
+            className="absolute right-[6vw] top-1/2 w-10 -translate-y-1/2 text-sakura/70 md:w-14"
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: [0, 1, 0.4, 1], y: 0 }}
+            transition={{ delay: 0.5, duration: 1.1 }}
           >
-            {/* Logo wrapper */}
-            <div className="relative">
-              {/* Glow bloom behind logo */}
-              <motion.div 
-                className="absolute inset-0 bg-primary rounded-full blur-[40px] opacity-0"
-                animate={{ opacity: [0, 0.4, 0] }}
-                transition={{ delay: 1, duration: 1, ease: "easeInOut" }}
-              />
-
-              <img 
-                src={`${import.meta.env.BASE_URL}brand/ep-logo-white.png`} 
-                alt="Evolve Performance" 
-                className="w-24 h-24 md:w-32 md:h-32 object-contain relative z-10" 
-              />
-              
-              {/* Sweep light mask over the logo */}
-              <motion.div
-                className="absolute inset-0 z-20 mix-blend-overlay opacity-0"
-                style={{
-                  background: "linear-gradient(135deg, transparent 0%, rgba(255,255,255,0.8) 50%, transparent 100%)",
-                  backgroundSize: "200% 200%",
-                }}
-                animate={{ 
-                  backgroundPosition: ["200% 200%", "-100% -100%"],
-                  opacity: [0, 1, 0]
-                }}
-                transition={{ delay: 0.8, duration: 1, ease: "linear" }}
-              />
-            </div>
-
-            <motion.h1
-              className="mt-6 text-xl md:text-2xl font-display font-bold uppercase tracking-[0.4em] text-white text-center"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 1.2, duration: 0.8, ease: "easeOut" }}
-            >
-              Evolve Performance
-            </motion.h1>
-            
-            {/* Red Underglow pulse under text */}
-            <motion.div 
-              className="absolute -bottom-4 w-full h-[2px] bg-primary"
-              initial={{ scaleX: 0, opacity: 0 }}
-              animate={{ scaleX: 1, opacity: [0, 1, 0] }}
-              transition={{ delay: 1.4, duration: 0.8, ease: "easeInOut" }}
-              style={{ boxShadow: "0 0 20px 4px rgba(255,0,0,0.6)" }}
-            />
+            <KanjiMark className="h-auto w-full" />
           </motion.div>
+
+          <div className="relative flex flex-col items-center">
+            <motion.img
+              src={`${import.meta.env.BASE_URL}brand/ep-logo-white.png`}
+              alt=""
+              className="relative h-24 w-24 object-contain md:h-28 md:w-28"
+              initial={{ scale: 0.6, opacity: 0, rotate: -25 }}
+              animate={{ scale: 1, opacity: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 160, damping: 14, delay: 0.15 }}
+              style={{ filter: 'drop-shadow(0 0 24px rgba(255,79,163,0.65))' }}
+            />
+            <div
+              className="mt-6 flex font-display text-4xl md:text-5xl"
+              style={{ textShadow: '0 0 30px rgba(255,79,163,0.5)' }}
+            >
+              {letters.map((ch, i) => (
+                <motion.span
+                  key={i}
+                  className="inline-block"
+                  initial={{ opacity: 0, y: '0.5em', rotate: 6 }}
+                  animate={{ opacity: 1, y: 0, rotate: 0 }}
+                  transition={{ delay: 0.7 + i * 0.06, duration: 0.6, ease: [0.2, 0.9, 0.2, 1.2] }}
+                >
+                  {ch === ' ' ? '\u00a0' : ch}
+                </motion.span>
+              ))}
+            </div>
+            <motion.div
+              className="mt-5 h-[3px] w-48 rounded-full bg-gradient-to-r from-sakura via-paper to-aqua"
+              initial={{ scaleX: 0, opacity: 0 }}
+              animate={{ scaleX: 1, opacity: [0, 1, 0.6] }}
+              transition={{ delay: 1.2, duration: 0.8, ease: 'easeOut' }}
+              style={{ boxShadow: '0 0 18px rgba(255,79,163,0.7)' }}
+            />
+          </div>
         </motion.div>
       )}
     </AnimatePresence>
