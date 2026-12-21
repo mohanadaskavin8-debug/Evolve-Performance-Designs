@@ -11,6 +11,7 @@ import {
   fromPrice,
   joinList,
   moneyShort,
+  photoFor,
   pickProduct,
   priceLabel,
   productsInCategory,
@@ -271,6 +272,7 @@ function MarqueeRow({
     shape === 'wide'
       ? 'h-[146px] w-[220px] md:h-[200px] md:w-[300px]'
       : 'h-[210px] w-[140px] md:h-[270px] md:w-[180px]';
+  const frameAspect = shape === 'wide' ? 300 / 200 : 180 / 270;
   if (loading) {
     return (
       <div className="flex gap-4 overflow-hidden px-5">
@@ -304,7 +306,7 @@ function MarqueeRow({
               aria-hidden={duplicate ? true : undefined}
             >
               <img
-                src={shopifySized(getProductImage(p.handle, p.imageUrl), 600)}
+                src={shopifySized(getProductImage(p.handle, photoFor(p, frameAspect)), 600)}
                 alt=""
                 loading="lazy"
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"

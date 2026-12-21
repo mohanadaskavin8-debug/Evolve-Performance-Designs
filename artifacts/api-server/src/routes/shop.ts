@@ -31,7 +31,7 @@ function deriveTheme(tags: string[]): string | null {
 }
 
 type GqlMoney = { amount: string };
-type GqlImage = { url: string } | null;
+type GqlImage = { url: string; width?: number | null; height?: number | null } | null;
 
 type GqlProductCard = {
   id: string;
@@ -42,7 +42,7 @@ type GqlProductCard = {
   availableForSale: boolean;
   tags: string[];
   featuredImage: GqlImage;
-  images: { nodes: { url: string }[] };
+  images: { nodes: NonNullable<GqlImage>[] };
   priceRange: { minVariantPrice: GqlMoney; maxVariantPrice: GqlMoney };
   compareAtPriceRange: { maxVariantPrice: GqlMoney } | null;
   variants: { nodes: GqlVariant[] };
@@ -69,8 +69,16 @@ function mapVariant(v: GqlVariant) {
   };
 }
 
+/** Width ÷ height, rounded (e.g. 0.8 for a tall 4:5 photo, 1.78 for 16:9), or null when unknown. */
+function aspectRatio(img: GqlImage | undefined): number | null {
+  if (!img?.width || !img?.height) return null;
+  return Math.round((img.width / img.height) * 100) / 100;
+}
+
 function mapProductCard(p: GqlProductCard) {
   const compareAt = toCents(p.compareAtPriceRange?.maxVariantPrice?.amount);
+  const main = p.featuredImage ?? p.images.nodes[0] ?? null;
+  const second = p.images.nodes.find((img) => img.url !== main?.url) ?? null;
   return {
     id: p.id,
     handle: p.handle,
@@ -81,9 +89,10 @@ function mapProductCard(p: GqlProductCard) {
     priceMinInCents: toCents(p.priceRange.minVariantPrice.amount),
     priceMaxInCents: toCents(p.priceRange.maxVariantPrice.amount),
     compareAtPriceInCents: compareAt > 0 ? compareAt : null,
-    imageUrl: p.featuredImage?.url ?? p.images.nodes[0]?.url ?? null,
-    secondaryImageUrl:
-      p.images.nodes.find((img) => img.url !== p.featuredImage?.url)?.url ?? null,
+    imageUrl: main?.url ?? null,
+    imageAspectRatio: aspectRatio(main),
+    secondaryImageUrl: second?.url ?? null,
+    secondaryImageAspectRatio: aspectRatio(second),
     variants: p.variants.nodes.map(mapVariant),
     theme: deriveTheme(p.tags),
     tags: p.tags,
@@ -100,8 +109,8 @@ const PRODUCT_CARD_FRAGMENT = /* GraphQL */ `
     category { name }
     availableForSale
     tags
-    featuredImage { url }
-    images(first: 2) { nodes { url } }
+    featuredImage { url width height }
+    images(first: 2) { nodes { url width height } }
     priceRange {
       minVariantPrice { amount }
       maxVariantPrice { amount }

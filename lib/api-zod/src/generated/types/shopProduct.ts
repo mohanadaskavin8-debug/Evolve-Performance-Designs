@@ -24,10 +24,20 @@ export interface ShopProduct {
   /** @nullable */
   imageUrl?: string | null;
   /**
+     * Main photo width divided by height (0.8 = tall 4:5, 1.78 = wide 16:9)
+     * @nullable
+     */
+  imageAspectRatio?: number | null;
+  /**
      * The product's second photo, shown when a card is hovered
      * @nullable
      */
   secondaryImageUrl?: string | null;
+  /**
+     * Second photo width divided by height
+     * @nullable
+     */
+  secondaryImageAspectRatio?: number | null;
   /** Sizes/options, so cards can add a size to the cart directly */
   variants: ShopVariant[];
   /**

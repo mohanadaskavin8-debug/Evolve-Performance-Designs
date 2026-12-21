@@ -384,9 +384,15 @@ components:
           type: ["integer", "null"]
         imageUrl:
           type: ["string", "null"]
+        imageAspectRatio:
+          type: ["number", "null"]
+          description: Main photo width divided by height (0.8 = tall 4:5, 1.78 = wide 16:9)
         secondaryImageUrl:
           type: ["string", "null"]
           description: The product's second photo, shown when a card is hovered
+        secondaryImageAspectRatio:
+          type: ["number", "null"]
+          description: Second photo width divided by height
         variants:
           type: array
           description: Sizes/options, so cards can add a size to the cart directly

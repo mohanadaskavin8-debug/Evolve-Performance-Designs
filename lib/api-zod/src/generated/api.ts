@@ -35,7 +35,9 @@ export const ListShopProductsResponse = zod.object({
   "priceMaxInCents": zod.number().int(),
   "compareAtPriceInCents": zod.number().int().nullish(),
   "imageUrl": zod.string().nullish(),
+  "imageAspectRatio": zod.number().nullish().describe('Main photo width divided by height (0.8 = tall 4:5, 1.78 = wide 16:9)'),
   "secondaryImageUrl": zod.string().nullish().describe('The product\'s second photo, shown when a card is hovered'),
+  "secondaryImageAspectRatio": zod.number().nullish().describe('Second photo width divided by height'),
   "variants": zod.array(zod.object({
   "id": zod.string().describe('Shopify variant GID (used as merchandiseId when adding to cart)'),
   "title": zod.string(),
@@ -64,7 +66,9 @@ export const ListFeaturedShopProductsResponseItem = zod.object({
   "priceMaxInCents": zod.number().int(),
   "compareAtPriceInCents": zod.number().int().nullish(),
   "imageUrl": zod.string().nullish(),
+  "imageAspectRatio": zod.number().nullish().describe('Main photo width divided by height (0.8 = tall 4:5, 1.78 = wide 16:9)'),
   "secondaryImageUrl": zod.string().nullish().describe('The product\'s second photo, shown when a card is hovered'),
+  "secondaryImageAspectRatio": zod.number().nullish().describe('Second photo width divided by height'),
   "variants": zod.array(zod.object({
   "id": zod.string().describe('Shopify variant GID (used as merchandiseId when adding to cart)'),
   "title": zod.string(),
@@ -146,7 +150,9 @@ export const GetShopCollectionByHandleResponse = zod.object({
   "priceMaxInCents": zod.number().int(),
   "compareAtPriceInCents": zod.number().int().nullish(),
   "imageUrl": zod.string().nullish(),
+  "imageAspectRatio": zod.number().nullish().describe('Main photo width divided by height (0.8 = tall 4:5, 1.78 = wide 16:9)'),
   "secondaryImageUrl": zod.string().nullish().describe('The product\'s second photo, shown when a card is hovered'),
+  "secondaryImageAspectRatio": zod.number().nullish().describe('Second photo width divided by height'),
   "variants": zod.array(zod.object({
   "id": zod.string().describe('Shopify variant GID (used as merchandiseId when adding to cart)'),
   "title": zod.string(),

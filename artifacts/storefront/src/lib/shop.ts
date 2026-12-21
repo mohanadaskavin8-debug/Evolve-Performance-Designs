@@ -14,14 +14,37 @@ export function productsInCategory(products: ShopProduct[], slug: CategorySlug):
   return products.filter((p) => categorizeProduct(p) === slug);
 }
 
-/** Find a product by handle, else fall back to the first product in the list. */
+/**
+ * Find a product by handle, else fall back to the first other product with a
+ * photo. Sold-out products are skipped, so the home page never shows off
+ * something people can't buy (unless everything is sold out).
+ */
 export function pickProduct(
   products: ShopProduct[],
   handle: string | undefined,
   exclude: Set<string> = new Set(),
 ): ShopProduct | undefined {
-  const byHandle = handle ? products.find((p) => p.handle === handle && !exclude.has(p.handle)) : undefined;
-  return byHandle ?? products.find((p) => !exclude.has(p.handle) && p.imageUrl);
+  const usable = (p: ShopProduct) => !exclude.has(p.handle) && !!p.imageUrl && p.availableForSale;
+  return (
+    products.find((p) => p.handle === handle && usable(p)) ??
+    products.find(usable) ??
+    products.find((p) => !exclude.has(p.handle) && !!p.imageUrl)
+  );
+}
+
+/**
+ * The product photo whose shape best fits a frame that is filled edge to
+ * edge (frame width ÷ height), so as little as possible is cropped. A wrist
+ * wrap's tall "rolled up" shot goes in tall frames and its wide "laid flat"
+ * shot in wide frames. Keeps the main photo unless the other is clearly better.
+ */
+export function photoFor(p: ShopProduct, frameAspect: number): string | null {
+  const main = p.imageUrl ?? null;
+  const second = p.secondaryImageUrl ?? null;
+  if (!main) return second;
+  if (!second || !p.imageAspectRatio || !p.secondaryImageAspectRatio) return main;
+  const miss = (aspect: number) => Math.abs(Math.log(aspect / frameAspect));
+  return miss(p.secondaryImageAspectRatio) < miss(p.imageAspectRatio) - 0.2 ? second : main;
 }
 
 /** "$24.99", or "$24.99 – $29.99" when sizes are priced differently. */

@@ -20,15 +20,15 @@ export const SITE = {
   /**
    * Which products the home page shows, by Shopify "handle" — the last part
    * of a product's web address (/products/<handle>). If a handle stops
-   * existing, the page simply picks another product from the same category.
+   * existing or sells out, the page simply picks another product from the same category.
    */
   home: {
     /** Tall card in the middle of the hero (a lifting strap looks best). */
     heroMain: 'midnight-syndicate',
     /** The two wide cards around it (wrist wraps look best). */
-    heroSide: ['test', 'lightning-fury'],
+    heroSide: ['test', 'soccer'],
     /** Background art for the two "Pick your gear" panels. */
     strapsPanel: 'midnight-assassin',
-    wrapsPanel: 'elemental-force-copy',
+    wrapsPanel: 'hellbound',
   },
 };

@@ -62,7 +62,7 @@ E-commerce storefront for **EP Gear**: lifting straps and wrist wraps covered in
 - **No database**: site copy lives in `src/content/*.ts` — change the text there and push to redeploy.
 - **Support form** opens the customer's own email app (`mailto:`) addressed to the support email in `site.ts`, with subject, order number and message pre-filled. Nothing is stored on our side.
 - **Money is integer cents** end-to-end in the API (`priceInCents` etc.), converted server-side from Shopify's decimal amounts.
-- **Product lists include sizes and a second photo**: every `ShopProduct` from `/shop/products` carries `variants` (first 20) and `secondaryImageUrl`, so cards can quick-add a size and swap photos on hover without a second request.
+- **Product lists include sizes and a second photo**: every `ShopProduct` from `/shop/products` carries `variants` (first 20) and `secondaryImageUrl`, so cards can quick-add a size and swap photos on hover without a second request. It also carries `imageAspectRatio` and `secondaryImageAspectRatio` (width ÷ height) so frames can choose the photo that fits.
 - **Featured products** = Shopify tag `featured` (fallback: 4 newest). **Theme** = first non-"featured" tag.
 
 ## Product
@@ -70,7 +70,7 @@ E-commerce storefront for **EP Gear**: lifting straps and wrist wraps covered in
 - Business name is **EP Gear** everywhere (not "Evolve Performance"). Copy is sentence case and plain English.
 - Design ("Neon night"): deep purple night `#120C2B`, plum panels, sakura pink `#FF4FA3` for main actions, aqua `#3FE6E0` for secondary, gold `#FFB23E` for prices. Headings use Dela Gothic One, body text Zen Kaku Gothic New — both self-hosted via `@fontsource` (Latin subsets only). The vertical 限界を超えて ("beyond limits") decoration is an SVG (`KanjiMark.tsx`), so no Japanese font is downloaded.
 - Motion: letter-by-letter rising headings, a 3-card hero that follows the mouse, scrolling design rows (pause on hover), cards that lift and glow in a colour sampled from their own photo (`src/lib/tint.ts`), and a quick "Add to cart" size picker that slides up on card hover (desktop only; phones tap through to the product page). All motion is switched off for reduced-motion users.
-- Product photos are never cropped: `ProductPhoto.tsx` shows the photo with `object-contain` over a blurred copy of itself. Only the home hero stack and scrolling rows use cover, with frames shaped to match the photos. Images are requested at a smaller size from Shopify's CDN (`?width=`).
+- Product photos are never cropped: `ProductPhoto.tsx` shows the photo with `object-contain` over a blurred copy of itself. Only the home hero stack and scrolling rows use cover: the scrolling rows pick whichever of a product's two photos best matches the tile shape (`photoFor` in `src/lib/shop.ts`, using `imageAspectRatio`/`secondaryImageAspectRatio` from the API). For wrist wraps the main photo is a tall "rolled up" shot and the second a wide "laid flat" shot; for straps the second photo is a detail shot, so straps keep their main photo. Images are requested at a smaller size from Shopify's CDN (`?width=`).
 - Product page: photo gallery (swipe on phones), size pills, quantity, **Add to cart**, shipping/returns details, more designs from the same category, and on phones a sticky add-to-cart bar once the main button has scrolled away.
 - Cart: free-shipping progress bar (amount from `site.ts`, keep it in line with Shopify's shipping settings), quantity and remove per item, then **Checkout** hands off to Shopify.
 - Returns are all sales final except damaged, defective, incorrect items and non-excludable legal rights; that copy is in `src/content/pages.ts`.
@@ -89,5 +89,5 @@ E-commerce storefront for **EP Gear**: lifting straps and wrist wraps covered in
 - A stale/expired cart id must return the empty-cart shape (`id: null`), and the client clears localStorage when it sees it.
 - Shopify "Online Store channel is locked" or 401/403 from the Storefront API ⇒ bad/missing token (or store not accessible), not a code bug. Products visible in Shopify Admin but missing from the API ⇒ not published to the headless/custom app's sales channel.
 - Don't query `quantityAvailable`: it needs an extra token scope and fails the whole query without it; `availableForSale` is enough.
-- Shopify keeps a product's original handle when its title is renamed, so handles can be misleading (e.g. title "Knight At Night" has handle `soccer`).
+- Shopify keeps a product's original handle when its title is renamed, so handles can be misleading (e.g. wrist wrap "VC Drift" has handle `soccer`, "Vulcan's Grip" is `elemental-force-copy`). The home page picks in `site.ts` are handles, and sold-out products are skipped automatically.
 - Vercel routes `/api/*` to the function as `/api?__ep_path=<sub-path>`; `src/vercel.ts` restores the real URL before Express sees it (covered by `src/vercel.test.ts`).
