@@ -18,6 +18,7 @@ import { moneyShort } from '@/lib/shop';
 import { CATEGORIES } from '@/lib/categories';
 import { SITE } from '@/content/site';
 import { useToast } from '@/hooks/use-toast';
+import { IS_CLAUDE_PREVIEW } from '@/lib/preview';
 import { PageIntro } from '@/components/PageIntro';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { ProductGrid } from '@/components/ProductGrid';
@@ -99,6 +100,13 @@ function FilledCart({ cart, cartId }: { cart: ShopCart; cartId: string }) {
   // Payment, shipping options and taxes all happen on Shopify's secure checkout.
   const checkout = () => {
     if (!cart.checkoutUrl) return;
+    if (IS_CLAUDE_PREVIEW) {
+      toast({
+        title: 'Checkout is off in this preview',
+        description: "On the real site this button opens Shopify's secure checkout.",
+      });
+      return;
+    }
     setCheckingOut(true);
     window.location.href = cart.checkoutUrl;
   };

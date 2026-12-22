@@ -30,6 +30,7 @@ E-commerce storefront for **EP Gear**: lifting straps and wrist wraps covered in
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm --filter @workspace/api-server run test:unit` — API unit tests
 - `pnpm run build:vercel` — the exact production build Vercel runs
+- `pnpm run build:claude-preview` — with `pnpm dev` running, builds a copy of the site that can be opened as a private page inside Claude (output `artifacts/storefront/dist/claude-preview/`, publish every file in it). Claude pages can't reach Shopify, so it saves a snapshot of the products and photos, keeps a pretend cart, and switches checkout and the support email off. Re-run it after changing products to refresh the snapshot.
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - In a Claude Code cloud environment the network proxy adds the Shopify token for you. Start the dev servers with `NODE_USE_ENV_PROXY=1 SHOPIFY_STORE_DOMAIN=ep-23446707.myshopify.com SHOPIFY_STOREFRONT_ACCESS_TOKEN=proxy-injected pnpm dev`. Without `NODE_USE_ENV_PROXY=1` Node's `fetch` skips the proxy and Shopify answers 401.
 - Products only load when `SHOPIFY_STORE_DOMAIN` and `SHOPIFY_STOREFRONT_ACCESS_TOKEN` are set **and** the machine can reach `*.myshopify.com`. In a Claude Code cloud environment that means adding the token as an environment secret and allowing `*.myshopify.com` in the environment's network access. Without them every non-product page still works, but product sections can't load.
@@ -54,6 +55,7 @@ E-commerce storefront for **EP Gear**: lifting straps and wrist wraps covered in
 - `artifacts/api-server/src/lib/shopifyStorefrontClient.ts` — the ONLY module that talks to Shopify; env-based config, fails loudly (503) when unconfigured
 - `artifacts/api-server/src/routes/shop.ts` — products/collections/cart endpoints; converts money to integer cents; cart mutations are RPC-style POSTs
 - `scripts/vercel-build.mjs` — production build for Vercel
+- `scripts/build-claude-preview.mjs`, `artifacts/storefront/src/preview/` and `src/lib/preview.ts` — the Claude preview copy (only built when `VITE_CLAUDE_PREVIEW=1`; none of it ships on the real site)
 
 ## Architecture decisions
 

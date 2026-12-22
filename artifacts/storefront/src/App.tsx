@@ -5,7 +5,9 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import { MotionConfig, AnimatePresence, motion } from 'framer-motion';
+import { memoryLocation } from 'wouter/memory-location';
 import { setBaseUrl } from '@workspace/api-client-react';
+import { IS_CLAUDE_PREVIEW } from '@/lib/preview';
 
 import { SiteIntro } from '@/components/SiteIntro';
 import AppShell from '@/components/layout/AppShell';
@@ -21,8 +23,15 @@ import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient();
 
+// URL prefix the site is served under ("" on the real site).
+const BASE = IS_CLAUDE_PREVIEW ? '' : import.meta.env.BASE_URL.replace(/\/$/, '');
+
 // Configure the API client base URL
-setBaseUrl(import.meta.env.BASE_URL.replace(/\/$/, ''));
+setBaseUrl(BASE);
+
+// The Claude preview runs inside a frame whose address can't change, so pages
+// are switched in memory there. The real site uses normal browser addresses.
+const previewLocation = IS_CLAUDE_PREVIEW ? memoryLocation({ path: '/' }) : null;
 
 function Router() {
   const [location] = useLocation();
@@ -81,7 +90,7 @@ function App() {
       <TooltipProvider>
         {/* reducedMotion="user" makes framer-motion honor the OS reduce-motion setting */}
         <MotionConfig reducedMotion="user">
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+          <WouterRouter base={BASE} {...(previewLocation ? { hook: previewLocation.hook } : {})}>
             <SiteIntro />
             {/* data-site-root: SiteIntro marks this inert while the intro plays */}
             <div data-site-root>

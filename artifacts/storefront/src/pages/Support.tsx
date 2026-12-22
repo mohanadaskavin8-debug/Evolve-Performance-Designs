@@ -3,6 +3,7 @@ import { Link } from 'wouter';
 import { ArrowRight, Clock, Copy, Mail, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { SITE } from '@/content/site';
+import { IS_CLAUDE_PREVIEW } from '@/lib/preview';
 import { PageIntro } from '@/components/PageIntro';
 
 /** Builds a mailto: link so the message opens, pre-filled, in the customer's own email app. */
@@ -35,6 +36,13 @@ export default function Support() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (IS_CLAUDE_PREVIEW) {
+      toast({
+        title: 'Sending is off in this preview',
+        description: `On the real site this opens the customer's email app, addressed to ${SITE.supportEmail}.`,
+      });
+      return;
+    }
     // Fields are kept (not cleared) so the customer can copy them if no email app opens.
     window.location.href = buildSupportMailto({ subject, message, orderNumber });
     toast({

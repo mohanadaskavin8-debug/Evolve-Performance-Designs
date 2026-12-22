@@ -9,6 +9,7 @@
     "dev": "pnpm --parallel --filter @workspace/api-server --filter @workspace/storefront run dev",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "build:vercel": "node scripts/vercel-build.mjs",
+    "build:claude-preview": "node scripts/build-claude-preview.mjs",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
   },
