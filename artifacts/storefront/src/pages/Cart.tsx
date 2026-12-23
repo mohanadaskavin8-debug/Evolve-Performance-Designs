@@ -19,6 +19,7 @@ import { CATEGORIES } from '@/lib/categories';
 import { SITE } from '@/content/site';
 import { useToast } from '@/hooks/use-toast';
 import { IS_CLAUDE_PREVIEW } from '@/lib/preview';
+import { useImageAspect } from '@/lib/photo';
 import { PageIntro } from '@/components/PageIntro';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { ProductGrid } from '@/components/ProductGrid';
@@ -197,6 +198,9 @@ function CartLine({
   onRemove: () => void;
 }) {
   const size = line.variantTitle && line.variantTitle !== 'Default Title' ? line.variantTitle : null;
+  const photo = line.imageUrl || getProductImage(line.productHandle);
+  // The thumbnail takes the photo's own shape, so the photo fills it exactly.
+  const photoAspect = useImageAspect(photo);
   return (
     <div
       className={`flex gap-4 rounded-3xl bg-plum/70 p-3 ring-1 ring-paper/10 transition-opacity md:gap-6 md:p-4 ${busy ? 'opacity-60' : ''}`}
@@ -204,9 +208,11 @@ function CartLine({
     >
       <Link href={`/products/${line.productHandle}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
         <ProductPhoto
-          src={line.imageUrl || getProductImage(line.productHandle)}
+          src={photo}
           alt=""
-          className="h-24 w-24 rounded-2xl md:h-32 md:w-32"
+          fit="cover"
+          className="h-28 rounded-2xl md:h-36"
+          style={{ aspectRatio: photoAspect }}
         />
       </Link>
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 sm:flex-row sm:items-center">

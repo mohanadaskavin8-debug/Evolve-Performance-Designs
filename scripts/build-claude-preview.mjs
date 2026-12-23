@@ -100,7 +100,7 @@ const indexPath = path.join(out, "index.html");
 let html = await readFile(indexPath, "utf8");
 html = html.replace(
   /<title>[^<]*<\/title>/,
-  '<title>EP Gear site preview</title>\n    <meta name="claude:search" content="A clickable preview of the EP Gear online store, which sells lifting straps and wrist wraps covered in anime-inspired art. Browse the home page, the straps and wraps pages, product pages with sizes and photos, a working practice cart, help and policy pages. Dark purple night design with pink and aqua neon accents. Checkout is switched off in this preview." />',
+  '<title>EP GEAR site preview</title>\n    <meta name="claude:search" content="A clickable preview of the EP GEAR online store and its Szn 1.0 limited edition drop of lifting straps, wrist wraps and elbow straps covered in anime-inspired art. Browse the home page, the three category pages, product pages with sizes and photos where the background takes on the colour of each design, a working practice cart, help and policy pages. Dark purple night design with pink, aqua and gold neon accents. Checkout and Buy now are switched off in this preview." />',
 );
 await writeFile(indexPath, html);
 console.log(`\nDone: ${path.relative(root, out)}`);

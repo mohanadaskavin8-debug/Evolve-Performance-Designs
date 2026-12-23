@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { RisingText } from '@/components/RisingText';
+import type { Accent } from '@/lib/categories';
 
 const GLOW = {
   sakura:
     'radial-gradient(640px 360px at 80% 10%, rgba(255,79,163,0.28), transparent 70%), radial-gradient(500px 300px at 0% 100%, rgba(63,230,224,0.10), transparent 70%)',
   aqua: 'radial-gradient(640px 360px at 80% 10%, rgba(63,230,224,0.24), transparent 70%), radial-gradient(500px 300px at 0% 100%, rgba(255,79,163,0.12), transparent 70%)',
+  gold: 'radial-gradient(640px 360px at 80% 10%, rgba(255,178,62,0.24), transparent 70%), radial-gradient(500px 300px at 0% 100%, rgba(255,79,163,0.12), transparent 70%)',
 };
+
+const TITLE_GLOW = { sakura: 'rgba(255,79,163,0.4)', aqua: 'rgba(63,230,224,0.35)', gold: 'rgba(255,178,62,0.35)' };
 
 const FADE = 'linear-gradient(to bottom, black 45%, transparent)';
 
@@ -21,7 +25,7 @@ export function PageIntro({
   title: string;
   intro?: ReactNode;
   crumbs?: [href: string, label: string][];
-  accent?: 'sakura' | 'aqua';
+  accent?: Accent;
   children?: ReactNode;
 }) {
   return (
@@ -51,7 +55,7 @@ export function PageIntro({
         )}
         <h1
           className="font-display text-[44px] leading-[0.95] md:text-[clamp(56px,7vw,104px)]"
-          style={{ textShadow: `0 0 40px ${accent === 'aqua' ? 'rgba(63,230,224,0.35)' : 'rgba(255,79,163,0.4)'}` }}
+          style={{ textShadow: `0 0 40px ${TITLE_GLOW[accent]}` }}
         >
           <RisingText lines={[title]} stagger={35} />
         </h1>

@@ -33,7 +33,7 @@ export default function Shop() {
     <div>
       <PageIntro
         title="All designs"
-        intro="Every strap and wrap in one place. Tap a design to see it up close."
+        intro="Every strap and wrap from the drop in one place. Tap a design to see it up close."
         crumbs={[['/', 'Home']]}
       >
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter designs">

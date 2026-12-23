@@ -1,13 +1,22 @@
 /**
- * Product categories for the two-sided storefront flow:
- * Home (2 category cards) → Category page (design cards) → Product detail.
+ * Product categories for the storefront flow:
+ * Home (category cards) → Category page (design cards) → Product detail.
  *
  * Categorization is driven by the Shopify "Product type" field (productType).
  * Products with no type fall back to a title/handle keyword match, then to
- * Wrist Wraps because the owner's current catalog consists of wrist wraps.
+ * Wrist Wraps because the owner's first catalog consisted of wrist wraps.
  */
 
-export type CategorySlug = 'lifting-straps' | 'wrist-wraps';
+export type CategorySlug = 'lifting-straps' | 'wrist-wraps' | 'elbow-straps';
+
+export type Accent = 'aqua' | 'sakura' | 'gold';
+
+/** Tailwind classes and colours for each category accent. */
+export const ACCENT_STYLES: Record<Accent, { chip: string; button: string; rgb: string }> = {
+  aqua: { chip: 'bg-aqua text-night', button: 'btn-ghost', rgb: '63,230,224' },
+  sakura: { chip: 'bg-sakura text-night', button: 'btn-primary', rgb: '255,79,163' },
+  gold: { chip: 'bg-gold text-night', button: 'btn-gold', rgb: '255,178,62' },
+};
 
 export interface CategoryDef {
   slug: CategorySlug;
@@ -18,7 +27,7 @@ export interface CategoryDef {
   /** A sentence or two shown at the top of the category page. */
   intro: string;
   /** Neon accent used for this category's panels and highlights. */
-  accent: 'aqua' | 'sakura';
+  accent: Accent;
   /** Shopify "Product type" value that assigns a product to this category. */
   productType: string;
 }
@@ -39,6 +48,14 @@ export const CATEGORIES: CategoryDef[] = [
     intro: 'Wraps keep your wrists stacked and supported under heavy presses.',
     accent: 'sakura',
     productType: 'Wrist Wraps',
+  },
+  {
+    slug: 'elbow-straps',
+    name: 'Elbow straps',
+    tagline: 'For heavy presses and squats.',
+    intro: 'Elbow straps wrap your elbows snug and warm, for extra support when the weight gets heavy.',
+    accent: 'gold',
+    productType: 'Elbow Supports',
   },
 ];
 
@@ -63,9 +80,10 @@ const WRIST_WRAP_DESIGNS = ['knight at night', 'tokyo drift'];
 /** Decide which category a product belongs to. Untyped products default to wrist wraps. */
 export function categorizeProduct(p: CategorizableProduct): CategorySlug {
   const type = (p.productType ?? '').toLowerCase();
-  // Shopify taxonomy names used by this store:
-  // "Weight Lifting Wrist Wrap" and "Weight Lifting Straps".
-  // Check wrist first because both names contain "weight lifting".
+  // Shopify product types used by this store: "Weight Lifting Wrist Wraps",
+  // "Weight Lifting Straps" and "Elbow Supports".
+  // Check elbow and wrist before "strap", which is the broadest word.
+  if (type.includes('elbow')) return 'elbow-straps';
   if (type.includes('wrist wrap') || type.includes('wrist')) return 'wrist-wraps';
   if (type.includes('lifting strap') || type.includes('strap')) return 'lifting-straps';
 
@@ -75,6 +93,7 @@ export function categorizeProduct(p: CategorizableProduct): CategorySlug {
   // "Soccer" kept its original "wrist-wraps" handle and is intentionally
   // kept in Wrist Wraps by this match.
   const text = `${p.title ?? ''} ${p.handle ?? ''}`.toLowerCase();
+  if (text.includes('elbow')) return 'elbow-straps';
   if (text.includes('wrist')) return 'wrist-wraps';
   if (WRIST_WRAP_DESIGNS.some((name) => text.includes(name))) return 'wrist-wraps';
   return 'wrist-wraps';

@@ -3,10 +3,12 @@ import { Link, useRoute } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShieldCheck, Truck, Undo2 } from 'lucide-react';
 import { useGetShopProductByHandle, type ShopProductDetail, type ShopVariant } from '@workspace/api-client-react';
-import { categorizeProduct, getCategory } from '@/lib/categories';
+import { ACCENT_STYLES, categorizeProduct, getCategory } from '@/lib/categories';
 import { formatPrice, getProductImage, cn } from '@/lib/utils';
-import { useAddToCart } from '@/lib/cart';
-import { useImageTint } from '@/lib/tint';
+import { useAddToCart, useBuyNow } from '@/lib/cart';
+import { useImageHue, useImageTint } from '@/lib/tint';
+import { usePageTheme } from '@/lib/pageTheme';
+import { useImageAspect, useImageAspects } from '@/lib/photo';
 import { hasRealOptions, moneyShort, productsInCategory, useAllProducts } from '@/lib/shop';
 import { SITE } from '@/content/site';
 import { ProductPhoto, shopifySized } from '@/components/ProductPhoto';
@@ -23,6 +25,9 @@ export default function ProductDetail() {
   } = useGetShopProductByHandle(handle, {
     query: { enabled: !!handle, queryKey: ['product', handle], retry: false },
   });
+  // The page background takes on the product's colour. Kept here (not in
+  // ProductView) so it glides from one product's colour to the next.
+  usePageTheme(useImageHue(product ? (product.imageUrl ?? product.images[0]) : null));
 
   if (isLoading) return <ProductSkeleton />;
   if ((error as { status?: number } | null)?.status === 404 || (!error && !product)) return <NotFound />;
@@ -50,6 +55,8 @@ function ProductView({ product }: { product: ShopProductDetail }) {
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const { addToCart, isAdding } = useAddToCart();
+  const { buyNow, isBuying } = useBuyNow();
+  const firstAspect = useImageAspect(images[0]);
 
   const variant = product.variants.find((v) => v.id === variantId);
   const soldOut = !variant || !variant.availableForSale;
@@ -83,11 +90,20 @@ function ProductView({ product }: { product: ShopProductDetail }) {
     }
   }
 
-  const buttonLabel = isAdding ? (
+  function buy() {
+    if (!variant || soldOut) return;
+    buyNow({ variantId: variant.id, quantity });
+  }
+
+  const spinner = (label: string) => (
     <span
       className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent"
-      aria-label="Adding"
+      aria-label={label}
     />
+  );
+
+  const buttonLabel = isAdding ? (
+    spinner('Adding')
   ) : justAdded ? (
     <>
       <Check className="h-5 w-5" aria-hidden="true" /> Added
@@ -138,10 +154,7 @@ function ProductView({ product }: { product: ShopProductDetail }) {
 
           <div className="lg:sticky lg:top-28 lg:self-start">
             {category && (
-              <Link
-                href={`/category/${category.slug}`}
-                className={cn('chip text-night', category.accent === 'aqua' ? 'bg-aqua' : 'bg-sakura')}
-              >
+              <Link href={`/category/${category.slug}`} className={cn('chip', ACCENT_STYLES[category.accent].chip)}>
                 {category.name}
               </Link>
             )}
@@ -176,17 +189,30 @@ function ProductView({ product }: { product: ShopProductDetail }) {
               </fieldset>
             )}
 
-            <div ref={buttonRef} className="mt-8 flex gap-3">
-              <QuantityStepper value={quantity} onChange={setQuantity} disabled={soldOut} />
-              <button
-                type="button"
-                onClick={add}
-                disabled={soldOut || isAdding}
-                className="btn btn-primary h-14 flex-1"
-                data-testid="button-add-to-cart"
-              >
-                {buttonLabel}
-              </button>
+            <div ref={buttonRef} className="mt-8 space-y-3">
+              <div className="flex gap-3">
+                <QuantityStepper value={quantity} onChange={setQuantity} disabled={soldOut} />
+                <button
+                  type="button"
+                  onClick={add}
+                  disabled={soldOut || isAdding || isBuying}
+                  className="btn btn-primary h-14 flex-1"
+                  data-testid="button-add-to-cart"
+                >
+                  {buttonLabel}
+                </button>
+              </div>
+              {!soldOut && (
+                <button
+                  type="button"
+                  onClick={buy}
+                  disabled={isBuying || isAdding}
+                  className="btn btn-light h-14 w-full"
+                  data-testid="button-buy-now"
+                >
+                  {isBuying ? spinner('Opening checkout') : 'Buy now'}
+                </button>
+              )}
             </div>
 
             <ul className="mt-6 space-y-2.5 text-[15px] text-haze">
@@ -243,23 +269,31 @@ function ProductView({ product }: { product: ShopProductDetail }) {
             transition={{ type: 'spring', stiffness: 380, damping: 34 }}
             className="fixed inset-x-0 bottom-0 z-30 border-t border-paper/10 bg-night/90 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:hidden"
           >
-            <div className="flex items-center gap-3">
-              <img src={shopifySized(images[0]!, 120)} alt="" className="h-12 w-12 rounded-xl bg-plum object-contain" />
-              <div className="min-w-0 flex-1 leading-tight">
-                <p className="truncate font-display text-[15px]">{product.title}</p>
-                <p className="text-sm text-haze">
-                  {showSizes && variant ? `${variant.title} · ` : ''}
-                  <span className="font-bold text-gold">{formatPrice(price)}</span>
-                </p>
-              </div>
+            <div className="flex items-center gap-2.5">
+              <img
+                src={shopifySized(images[0]!, 120)}
+                alt=""
+                className="h-12 shrink-0 rounded-lg bg-plum object-cover"
+                style={{ aspectRatio: firstAspect }}
+              />
               <button
                 type="button"
                 onClick={add}
-                disabled={soldOut || isAdding}
-                className="btn btn-primary h-12 px-5 text-base"
+                disabled={soldOut || isAdding || isBuying}
+                className="btn btn-primary h-12 flex-1 px-3 text-[15px]"
               >
                 {buttonLabel}
               </button>
+              {!soldOut && (
+                <button
+                  type="button"
+                  onClick={buy}
+                  disabled={isBuying || isAdding}
+                  className="btn btn-light h-12 flex-1 px-3 text-[15px]"
+                >
+                  {isBuying ? spinner('Opening checkout') : 'Buy now'}
+                </button>
+              )}
             </div>
           </motion.div>
         )}
@@ -273,6 +307,9 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
   const [direction, setDirection] = useState(1);
   const touchX = useRef<number | null>(null);
   const many = images.length > 1;
+  // Each photo's own shape, so the frame always fits the photo exactly.
+  const aspects = useImageAspects(images);
+  const aspect = aspects[index] ?? 4 / 5;
 
   const go = (next: number) => {
     setDirection(next > index ? 1 : -1);
@@ -282,8 +319,11 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
   return (
     <div>
       <div
-        className="glow-frame relative aspect-square overflow-hidden rounded-[28px] bg-plum md:aspect-[5/4] lg:aspect-square"
+        className="relative mx-auto overflow-hidden rounded-[28px] bg-plum"
         style={{
+          aspectRatio: aspect,
+          // Never taller than most of the screen; narrower instead.
+          width: `min(100%, calc(74vh * ${aspect}))`,
           boxShadow:
             '0 0 0 2px color-mix(in srgb, var(--glow, #ff4fa3) 70%, transparent), 0 30px 90px color-mix(in srgb, var(--glow, #ff4fa3) 30%, transparent)',
         }}
@@ -309,6 +349,7 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
               src={images[index]!}
               alt={`${title}, photo ${index + 1} of ${images.length}`}
               priority
+              fit="cover"
               className="h-full w-full"
             />
           </motion.div>
@@ -340,7 +381,7 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
       </div>
 
       {many && (
-        <div className="mt-4 flex gap-3 overflow-x-auto pb-1" role="group" aria-label="Product photos">
+        <div className="mt-4 flex justify-center gap-3 overflow-x-auto pb-1" role="group" aria-label="Product photos">
           {images.map((src, i) => (
             <button
               key={`${src}-${i}`}
@@ -349,11 +390,12 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
               aria-label={`Show photo ${i + 1}`}
               aria-current={i === index}
               className={cn(
-                'h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-plum transition-[box-shadow,opacity] md:h-24 md:w-24',
+                'h-20 shrink-0 overflow-hidden rounded-2xl bg-plum transition-[box-shadow,opacity] md:h-24',
                 i === index ? 'shadow-[0_0_0_2px_var(--color-paper)]' : 'opacity-60 hover:opacity-100',
               )}
+              style={{ aspectRatio: aspects[i] }}
             >
-              <img src={shopifySized(src, 200)} alt="" className="h-full w-full object-cover" loading="lazy" />
+              <img src={shopifySized(src, 300)} alt="" className="h-full w-full object-cover" loading="lazy" />
             </button>
           ))}
         </div>
@@ -471,7 +513,7 @@ function ProductSkeleton() {
       className="mx-auto grid max-w-[1440px] gap-8 px-5 pt-16 md:px-12 lg:grid-cols-[1.1fr_1fr] lg:gap-14"
       aria-busy="true"
     >
-      <div className="skeleton aspect-square rounded-[28px]" />
+      <div className="skeleton mx-auto aspect-[4/5] w-[min(100%,calc(74vh*0.8))] rounded-[28px]" />
       <div className="space-y-4 pt-4">
         <div className="skeleton h-8 w-32 rounded-full" />
         <div className="skeleton h-14 w-3/4 rounded-2xl" />

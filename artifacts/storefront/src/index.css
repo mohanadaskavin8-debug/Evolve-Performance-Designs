@@ -173,9 +173,17 @@
   }
   .btn-ghost:hover { box-shadow: inset 0 0 0 2px var(--color-aqua), 0 0 30px rgb(63 230 224 / 0.3); }
 
+  .btn-gold {
+    @apply text-gold;
+    box-shadow: inset 0 0 0 2px var(--color-gold);
+  }
+  .btn-gold:hover { box-shadow: inset 0 0 0 2px var(--color-gold), 0 0 30px rgb(255 178 62 / 0.3); }
+
   .btn-light {
     @apply bg-paper text-night;
+    box-shadow: 0 10px 40px rgb(245 241 255 / 0.18);
   }
+  .btn-light:hover { box-shadow: 0 14px 50px rgb(245 241 255 / 0.3); }
 
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-bold bg-paper/15 backdrop-blur-md;
@@ -208,15 +216,62 @@
   to { opacity: 1; }
 }
 
-/* Cards dealt into the hero stack */
-.deal-in {
+/* Hero: floating boxes fly in out of the dark, then drift up and down */
+.cine-in {
   opacity: 0;
-  animation: deal-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation: cine-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
-@keyframes deal-in {
-  from { opacity: 0; transform: translateY(60px) rotate(-6deg) scale(0.92); }
-  to { opacity: 1; }
+@keyframes cine-in {
+  from { opacity: 0; transform: translateY(80px) scale(0.84); filter: blur(14px) brightness(0.4); }
+  to { opacity: 1; transform: none; filter: none; }
 }
+.float-bob {
+  transform: rotate(var(--tilt, 0deg));
+  animation: float-bob 6.8s ease-in-out infinite;
+}
+@keyframes float-bob {
+  0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); }
+  50% { transform: translateY(-18px) rotate(calc(var(--tilt, 0deg) * 0.4)); }
+}
+.float-shadow {
+  opacity: 0.55;
+  animation: float-shadow 6.8s ease-in-out infinite;
+}
+@keyframes float-shadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.55; }
+  50% { transform: scaleX(0.72); opacity: 0.25; }
+}
+/* A sweep of light across the box every few seconds */
+.sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.3) 50%, transparent 65%);
+  transform: translateX(-130%);
+  animation: sheen 7s ease-in-out 2s infinite;
+}
+@keyframes sheen {
+  0%, 60% { transform: translateX(-130%); }
+  85%, 100% { transform: translateX(130%); }
+}
+
+/* Neon outline in a colour set with --accent, brighter on hover */
+.accent-ring {
+  position: relative;
+  transition: box-shadow 0.3s;
+}
+.accent-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 50%, transparent);
+  transition: box-shadow 0.3s;
+}
+.accent-ring:hover { box-shadow: 0 0 70px color-mix(in srgb, var(--accent) 35%, transparent); }
+.accent-ring:hover::after { box-shadow: inset 0 0 0 3px var(--accent); }
 
 /* Endless marquee rows (content is duplicated, so -50% loops seamlessly) */
 @keyframes marquee {
@@ -238,6 +293,29 @@
   100% { filter: none; }
 }
 .flicker-on-hover:hover { animation: flicker 0.5s; }
+
+/* Product pages: the whole background takes on the product's colour */
+@property --page-hue {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 330;
+}
+.page-theme {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease, --page-hue 1.1s ease;
+  background:
+    radial-gradient(1100px 720px at 12% -8%, hsl(var(--page-hue) 90% 52% / 0.5), transparent 65%),
+    radial-gradient(900px 640px at 100% 40%, hsl(var(--page-hue) 90% 48% / 0.3), transparent 65%),
+    radial-gradient(1000px 620px at 30% 115%, hsl(var(--page-hue) 85% 40% / 0.35), transparent 70%),
+    linear-gradient(180deg, hsl(var(--page-hue) 62% 11%), hsl(var(--page-hue) 55% 6%));
+}
+.page-theme[data-on] {
+  opacity: 1;
+}
 
 /* Glow in the product's own colour (set --glow on the element) */
 .glow-card {
@@ -283,13 +361,6 @@
 }
 .bump { animation: bump 0.45s cubic-bezier(0.2, 0.9, 0.2, 1.2); }
 
-/* Outlined display text */
-/* Outline colour comes from --stroke (default: faint paper). */
-.text-outline {
-  color: transparent;
-  -webkit-text-stroke: 1.5px var(--stroke, rgb(245 241 255 / 0.14));
-}
-
 /* ── Scrollbar ───────────────────────────────────────────────────────────── */
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -321,10 +392,14 @@ textarea:focus-visible,
   }
   .rise-char,
   .fade-in,
-  .deal-in {
+  .cine-in {
     opacity: 1 !important;
     transform: none !important;
+    filter: none !important;
   }
+  .float-bob,
+  .float-shadow,
+  .sheen::after { animation: none !important; }
   .animate-marquee { animation: none !important; }
   .marquee { overflow-x: auto; }
 }

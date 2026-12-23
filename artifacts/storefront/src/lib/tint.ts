@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Each product card glows in its own artwork's colour. We read a tiny (24px)
- * copy of the product photo, find its strongest hue and turn that into a
- * bright neon colour. Shopify's image CDN allows this (it sends CORS headers).
- * If anything fails we return null and the card uses the default pink glow.
+ * Each product card glows in its own artwork's colour, and product pages take
+ * on that colour as their background. We read a tiny (24px) copy of the
+ * product photo and find its strongest hue (0–360). Shopify's image CDN allows
+ * this (it sends CORS headers). If anything fails we return null and the
+ * default pink is used.
  */
 
-const cache = new Map<string, string | null>();
-const inflight = new Map<string, Promise<string | null>>();
+const cache = new Map<string, number | null>();
+const inflight = new Map<string, Promise<number | null>>();
 
 function tinyUrl(url: string): string {
   try {
@@ -47,10 +48,10 @@ function strongestHue(data: Uint8ClampedArray): number | null {
   return (deg + 360) % 360;
 }
 
-function computeTint(url: string): Promise<string | null> {
+function computeHue(url: string): Promise<number | null> {
   const existing = inflight.get(url);
   if (existing) return existing;
-  const p = new Promise<string | null>((resolve) => {
+  const p = new Promise<number | null>((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
@@ -64,35 +65,42 @@ function computeTint(url: string): Promise<string | null> {
         if (!ctx) return resolve(null);
         ctx.drawImage(img, 0, 0, size, size);
         const hue = strongestHue(ctx.getImageData(0, 0, size, size).data);
-        resolve(hue == null ? null : `hsl(${Math.round(hue)} 95% 64%)`);
+        resolve(hue == null ? null : Math.round(hue));
       } catch {
         resolve(null);
       }
     };
     img.onerror = () => resolve(null);
     img.src = tinyUrl(url);
-  }).then((tint) => {
-    cache.set(url, tint);
+  }).then((hue) => {
+    cache.set(url, hue);
     inflight.delete(url);
-    return tint;
+    return hue;
   });
   inflight.set(url, p);
   return p;
 }
 
-export function useImageTint(url: string | null | undefined): string | null {
-  const [tint, setTint] = useState<string | null>(() => (url ? (cache.get(url) ?? null) : null));
+/** The strongest hue (0–360) in a photo, or null while loading or if it has none. */
+export function useImageHue(url: string | null | undefined): number | null {
+  const [hue, setHue] = useState<number | null>(() => (url ? (cache.get(url) ?? null) : null));
   useEffect(() => {
     if (!url) return;
     if (cache.has(url)) {
-      setTint(cache.get(url) ?? null);
+      setHue(cache.get(url) ?? null);
       return;
     }
     let alive = true;
-    computeTint(url).then((t) => alive && setTint(t));
+    computeHue(url).then((h) => alive && setHue(h));
     return () => {
       alive = false;
     };
   }, [url]);
-  return tint;
+  return hue;
+}
+
+/** A bright neon colour in the photo's own hue, for glows. */
+export function useImageTint(url: string | null | undefined): string | null {
+  const hue = useImageHue(url);
+  return hue == null ? null : `hsl(${hue} 95% 64%)`;
 }

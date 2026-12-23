@@ -3,9 +3,9 @@
  * (Products, prices, stock and orders are managed in Shopify Admin instead.)
  */
 export const SITE = {
-  businessName: 'EP Gear',
+  businessName: 'EP GEAR',
   /** One line about the brand, used in the footer. */
-  tagline: 'Lifting straps and wrist wraps covered in original anime-inspired art.',
+  tagline: 'Lifting straps, wrist wraps and elbow straps covered in original anime-inspired art.',
   /** Thin bar across the very top of every page. Set to null to hide it. */
   announcementBanner: 'Free worldwide shipping on orders over $75' as string | null,
   /**
@@ -23,12 +23,19 @@ export const SITE = {
    * existing or sells out, the page simply picks another product from the same category.
    */
   home: {
-    /** Wide card at the front of the hero (a lifting strap looks best). "night-ops" is Akira Nights. */
-    heroMain: 'night-ops',
-    /** The two tall cards behind it (wrist wraps look best). */
-    heroSide: ['test', 'soccer'],
-    /** Background art for the two "Pick your gear" panels. */
+    /**
+     * The two floating boxes above "Szn 1.0". Each shows one design and opens
+     * its category. "silent-volt" is the Silent Volt elbow strap, "soccer" the
+     * VC Drift wrist wrap.
+     */
+    heroElbow: 'silent-volt',
+    heroWrist: 'soccer',
+    /**
+     * Photos for the three "Pick your gear" panels. "midnight-assassin" is
+     * Knights Demise, "hellbound" is Blast Off, "creed-copy" is Komodo Dragon.
+     */
     strapsPanel: 'midnight-assassin',
     wrapsPanel: 'hellbound',
+    elbowPanel: 'creed-copy',
   },
 };

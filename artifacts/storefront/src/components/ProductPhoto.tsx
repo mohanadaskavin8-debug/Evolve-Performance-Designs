@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -13,6 +14,7 @@ export function ProductPhoto({
   priority = false,
   fit = 'contain',
   imgClassName,
+  style,
 }: {
   src: string;
   hoverSrc?: string | null;
@@ -22,11 +24,12 @@ export function ProductPhoto({
   /** 'cover' fills the box edge to edge (use only where the shape already matches the photo). */
   fit?: 'contain' | 'cover';
   imgClassName?: string;
+  style?: CSSProperties;
 }) {
   const loading = priority ? 'eager' : 'lazy';
   const sized = (url: string, width: number) => shopifySized(url, width);
   return (
-    <div className={cn('relative overflow-hidden bg-plum', className)}>
+    <div className={cn('relative overflow-hidden bg-plum', className)} style={style}>
       {fit === 'contain' && (
         <img
           src={sized(src, 160)}

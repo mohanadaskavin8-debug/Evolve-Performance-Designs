@@ -14,6 +14,12 @@ export function ProductCard({ product, priority = false }: { product: ShopProduc
   const tint = useImageTint(product.imageUrl);
   const href = `/products/${product.handle}`;
   const soldOut = !product.availableForSale;
+  // The box takes the main photo's own shape, so the photo fills it exactly.
+  // On hover it swaps to the second photo only when that has the same shape;
+  // otherwise the photo just zooms in a little.
+  const aspect = product.imageAspectRatio ?? 4 / 5;
+  const second = product.secondaryImageAspectRatio;
+  const hoverSrc = second && Math.abs(second / aspect - 1) < 0.04 ? product.secondaryImageUrl : null;
 
   return (
     <article
@@ -21,15 +27,17 @@ export function ProductCard({ product, priority = false }: { product: ShopProduc
       style={tint ? ({ '--glow': tint } as CSSProperties) : undefined}
       data-testid={`card-product-${product.handle}`}
     >
-      <div className="relative aspect-[4/5] overflow-hidden">
+      <div className="relative overflow-hidden" style={{ aspectRatio: aspect }}>
         {/* Duplicate link for the big photo; hidden from keyboard/screen readers (the title link below is the real one). */}
         <Link href={href} tabIndex={-1} aria-hidden="true" className="absolute inset-0">
           <ProductPhoto
             src={image}
-            hoverSrc={product.secondaryImageUrl}
+            hoverSrc={hoverSrc}
             alt=""
             priority={priority}
+            fit={product.imageAspectRatio ? 'cover' : 'contain'}
             className="h-full w-full"
+            imgClassName={hoverSrc ? undefined : 'group-hover:scale-[1.05]'}
           />
         </Link>
         {soldOut && <span className="chip absolute left-3 top-3 bg-night/80 text-paper">Sold out</span>}

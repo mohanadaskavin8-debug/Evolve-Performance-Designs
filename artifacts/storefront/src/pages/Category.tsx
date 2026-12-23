@@ -1,5 +1,5 @@
 import { Link, useRoute } from 'wouter';
-import { CATEGORIES, getCategory } from '@/lib/categories';
+import { ACCENT_STYLES, CATEGORIES, getCategory } from '@/lib/categories';
 import { fromPrice, joinList, productsInCategory, shortSize, sizesOffered, useAllProducts } from '@/lib/shop';
 import { PageIntro } from '@/components/PageIntro';
 import { ProductGrid } from '@/components/ProductGrid';
@@ -13,7 +13,7 @@ export default function Category() {
   if (!category) return <NotFound />;
 
   const products = productsInCategory(data?.products ?? [], category.slug);
-  const other = CATEGORIES.find((c) => c.slug !== category.slug)!;
+  const others = CATEGORIES.filter((c) => c.slug !== category.slug);
   const price = fromPrice(products);
   const sizes = sizesOffered(products).map(shortSize);
 
@@ -22,11 +22,7 @@ export default function Category() {
       <PageIntro title={category.name} intro={category.intro} accent={category.accent} crumbs={[['/', 'Home']]}>
         <div className="flex flex-wrap gap-2.5">
           {!isLoading && products.length > 0 && <span className="chip">{products.length} designs</span>}
-          {price && (
-            <span className={`chip text-night ${category.accent === 'aqua' ? 'bg-aqua' : 'bg-sakura'}`}>
-              From {price}
-            </span>
-          )}
+          {price && <span className={`chip ${ACCENT_STYLES[category.accent].chip}`}>From {price}</span>}
           {sizes.length > 1 && <span className="chip">Sizes {joinList(sizes)}</span>}
         </div>
       </PageIntro>
@@ -38,15 +34,16 @@ export default function Category() {
       <section className="mx-auto max-w-[1440px] px-5 pt-16 md:px-12 md:pt-20">
         <div className="flex flex-col items-start justify-between gap-5 rounded-[28px] bg-plum/70 p-7 ring-1 ring-paper/10 md:flex-row md:items-center md:p-10">
           <div>
-            <h2 className="text-2xl md:text-3xl">Need {other.name.toLowerCase()} too?</h2>
-            <p className="mt-1.5 text-haze">{other.tagline}</p>
+            <h2 className="text-2xl md:text-3xl">Complete your kit</h2>
+            <p className="mt-1.5 text-haze">{others.map((o) => `${o.name}: ${o.tagline.toLowerCase()}`).join(' ')}</p>
           </div>
-          <Link
-            href={`/category/${other.slug}`}
-            className={`btn ${other.accent === 'aqua' ? 'btn-ghost' : 'btn-primary'}`}
-          >
-            Shop {other.name.toLowerCase()}
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            {others.map((o) => (
+              <Link key={o.slug} href={`/category/${o.slug}`} className={`btn ${ACCENT_STYLES[o.accent].button}`}>
+                Shop {o.name.toLowerCase()}
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
     </div>

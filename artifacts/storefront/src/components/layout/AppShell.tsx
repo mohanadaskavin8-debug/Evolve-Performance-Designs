@@ -1,23 +1,26 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, ShoppingBag, X } from 'lucide-react';
 import { SITE } from '@/content/site';
 import { useCart } from '@/lib/cart';
 import { cn } from '@/lib/utils';
+import { usePageHue } from '@/lib/pageTheme';
 
 const LOGO = `${import.meta.env.BASE_URL}brand/ep-logo-white.png`;
 
 const NAV = [
   { href: '/category/lifting-straps', label: 'Lifting straps' },
   { href: '/category/wrist-wraps', label: 'Wrist wraps' },
+  { href: '/category/elbow-straps', label: 'Elbow straps' },
   { href: '/products', label: 'All designs' },
   { href: '/support', label: 'Help' },
 ];
 
 export default function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="relative flex min-h-[100dvh] flex-col bg-night text-paper">
+    <div className="relative isolate flex min-h-[100dvh] flex-col bg-night text-paper">
+      <PageThemeLayer />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-paper focus:px-4 focus:py-2 focus:text-night"
@@ -33,6 +36,27 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </main>
       <Footer />
     </div>
+  );
+}
+
+/**
+ * Full-page background in the current product's colour (see usePageTheme).
+ * The hue glides the short way round the colour wheel between products.
+ */
+function PageThemeLayer() {
+  const hue = usePageHue();
+  const last = useRef(330);
+  if (hue != null) {
+    const step = ((((hue - last.current) % 360) + 540) % 360) - 180;
+    last.current += step;
+  }
+  return (
+    <div
+      aria-hidden="true"
+      className="page-theme"
+      data-on={hue != null ? '' : undefined}
+      style={{ '--page-hue': last.current } as CSSProperties}
+    />
   );
 }
 
@@ -79,7 +103,7 @@ function Header() {
             <span className="whitespace-nowrap font-display text-xl">{SITE.businessName}</span>
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
             {NAV.map((item) => {
               const active = location === item.href || (item.href !== '/' && location.startsWith(item.href + '/'));
               return (
@@ -88,7 +112,7 @@ function Header() {
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'whitespace-nowrap rounded-full px-2.5 py-2 font-medium transition-colors lg:px-4',
+                    'whitespace-nowrap rounded-full px-2.5 py-2 font-medium transition-colors xl:px-4',
                     active ? 'bg-paper/10 text-paper' : 'text-haze hover:text-paper',
                   )}
                 >
@@ -105,8 +129,8 @@ function Header() {
               aria-label={count ? `Cart, ${count} item${count === 1 ? '' : 's'}` : 'Cart'}
               data-testid="link-cart"
             >
-              <ShoppingBag className="h-5 w-5 md:hidden" aria-hidden="true" />
-              <span className="hidden md:inline">Cart</span>
+              <ShoppingBag className="h-5 w-5 lg:hidden" aria-hidden="true" />
+              <span className="hidden lg:inline">Cart</span>
               <span
                 key={count}
                 className={cn(
@@ -119,7 +143,7 @@ function Header() {
             </Link>
             <button
               type="button"
-              className="grid h-11 w-11 place-items-center rounded-full transition-colors hover:bg-paper/10 md:hidden"
+              className="grid h-11 w-11 place-items-center rounded-full transition-colors hover:bg-paper/10 lg:hidden"
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
               aria-controls="mobile-menu"
@@ -139,7 +163,7 @@ function Header() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-30 overflow-y-auto bg-night/95 px-5 pb-10 pt-[120px] backdrop-blur-xl md:hidden"
+            className="fixed inset-0 z-30 overflow-y-auto bg-night/95 px-5 pb-10 pt-[120px] backdrop-blur-xl lg:hidden"
           >
             <ul className="flex flex-col gap-2">
               {[...NAV, { href: '/cart', label: 'Cart' }].map((item, i) => (
@@ -195,6 +219,7 @@ function Footer() {
           links={[
             ['/category/lifting-straps', 'Lifting straps'],
             ['/category/wrist-wraps', 'Wrist wraps'],
+            ['/category/elbow-straps', 'Elbow straps'],
             ['/products', 'All designs'],
             ['/cart', 'Cart'],
           ]}
@@ -208,12 +233,6 @@ function Footer() {
             ['/pages/return-policy', 'Returns'],
           ]}
         />
-      </div>
-
-      <div className="mx-auto max-w-[1440px] px-5 md:px-12" aria-hidden="true">
-        <div className="text-outline select-none whitespace-nowrap font-display text-[19vw] leading-[0.85] md:text-[13vw]">
-          {SITE.businessName}
-        </div>
       </div>
 
       <div className="mx-auto flex max-w-[1440px] flex-col gap-3 border-t border-paper/10 px-5 py-6 text-sm text-haze md:flex-row md:items-center md:justify-between md:px-12">

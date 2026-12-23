@@ -24,10 +24,10 @@ const RETURN_POLICY_HTML = `
 `;
 
 const FAQ_HTML = `
-  <h2>What is the difference between wrist wraps and lifting straps?</h2>
-  <p>Wrist wraps support and stabilize your wrists during pressing and other heavy lifts. Lifting straps wrap around the bar to improve your grip during pulling movements such as deadlifts, rows, and shrugs.</p>
+  <h2>What is the difference between wrist wraps, lifting straps and elbow straps?</h2>
+  <p>Wrist wraps support and stabilize your wrists during pressing and other heavy lifts. Lifting straps wrap around the bar to improve your grip during pulling movements such as deadlifts, rows, and shrugs. Elbow straps wrap around your elbows for snug, warm support during heavy presses and squats.</p>
   <h2>How do I choose the right product?</h2>
-  <p>Choose Wrist Wraps when you want wrist support. Choose Lifting Straps when grip fatigue limits your pulling exercises. Check the product page for the available options before adding an item to your cart.</p>
+  <p>Choose Wrist Wraps when you want wrist support. Choose Lifting Straps when grip fatigue limits your pulling exercises. Choose Elbow Straps when you want extra support around your elbows. Check the product page for the available options before adding an item to your cart.</p>
   <h2>How do I choose a size?</h2>
   <p>Use the size or option information shown on the individual product page. If you are between options or need help before ordering, contact us through the Support page. Customers are responsible for checking their selection because all sales are final.</p>
   <h2>How should I care for my gear?</h2>
@@ -46,7 +46,7 @@ const FAQ_HTML = `
   <p>All sales are final. We do not accept returns or exchanges for change of mind, incorrect size selection, or unwanted items. If an item arrives damaged, defective, or incorrect, contact us within 7 days of delivery with your order number and clear photos.</p>
   <h2>What should I do if my item arrives damaged or incorrect?</h2>
   <p>Submit a message through the Support page within 7 days of delivery. Include your order number, a description of the problem, and clear photos of the item and packaging so we can review it.</p>
-  <h2>How can I contact EP Gear?</h2>
+  <h2>How can I contact EP GEAR?</h2>
   <p>Use the Support page and include your order number when your question concerns an existing order.</p>
 `;
 export const CONTENT_PAGES: Record<string, ContentPageDef> = {
@@ -54,14 +54,14 @@ export const CONTENT_PAGES: Record<string, ContentPageDef> = {
     title: 'Privacy Policy',
     body: `
   <p>Last updated: January 2025</p>
-  <p>EP Gear takes your privacy seriously. This policy describes how we collect, use, and protect your personal information when you use our website and services.</p>
+  <p>EP GEAR takes your privacy seriously. This policy describes how we collect, use, and protect your personal information when you use our website and services.</p>
 `,
   },
   terms: {
     title: 'Terms of Service',
     body: `
   <p>Last updated: January 2025</p>
-  <p>By accessing or using the EP Gear website, you agree to be bound by these Terms of Service.</p>
+  <p>By accessing or using the EP GEAR website, you agree to be bound by these Terms of Service.</p>
 `,
   },
   'shipping-policy': {
@@ -75,9 +75,9 @@ export const CONTENT_PAGES: Record<string, ContentPageDef> = {
     body: RETURN_POLICY_HTML,
   },
   about: {
-    title: 'About EP Gear',
+    title: 'About EP GEAR',
     body: `
-  <p>EP Gear was born from a simple idea: your training gear should be as legendary as your favorite characters. We create lifting straps, wristbands, and accessories for athletes who train with purpose and passion.</p>
+  <p>EP GEAR was born from a simple idea: your training gear should be as legendary as your favorite characters. We create lifting straps, wristbands, and accessories for athletes who train with purpose and passion.</p>
 `,
   },
   story: {

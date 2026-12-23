@@ -47,6 +47,13 @@ export function photoFor(p: ShopProduct, frameAspect: number): string | null {
   return miss(p.secondaryImageAspectRatio) < miss(p.imageAspectRatio) - 0.2 ? second : main;
 }
 
+/** Shape (width ÷ height) of one of a product's photos, or `fallback` if unknown. */
+export function photoAspect(p: ShopProduct, url: string | null, fallback: number): number {
+  if (url && url === p.imageUrl && p.imageAspectRatio) return p.imageAspectRatio;
+  if (url && url === p.secondaryImageUrl && p.secondaryImageAspectRatio) return p.secondaryImageAspectRatio;
+  return fallback;
+}
+
 /** "$24.99", or "$24.99 – $29.99" when sizes are priced differently. */
 export function priceLabel(p: Pick<ShopProduct, 'priceMinInCents' | 'priceMaxInCents'>): string {
   if (!p.priceMinInCents) return '';

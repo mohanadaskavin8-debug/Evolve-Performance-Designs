@@ -6,30 +6,31 @@ import {
   getListFeaturedShopProductsQueryKey,
   type ShopProduct,
 } from '@workspace/api-client-react';
-import { CATEGORIES, categorizeProduct, getCategory, type CategoryDef } from '@/lib/categories';
+import { ACCENT_STYLES, getCategory, type CategoryDef, type CategorySlug } from '@/lib/categories';
 import {
   fromPrice,
   joinList,
   moneyShort,
+  photoAspect,
   photoFor,
   pickProduct,
-  priceLabel,
   productsInCategory,
   sizesOffered,
   useAllProducts,
 } from '@/lib/shop';
+import { useImageTint } from '@/lib/tint';
 import { getProductImage } from '@/lib/utils';
 import { SITE } from '@/content/site';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
-import { ProductPhoto, shopifySized } from '@/components/ProductPhoto';
+import { shopifySized } from '@/components/ProductPhoto';
 import { KanjiMark } from '@/components/KanjiMark';
 import { RisingText } from '@/components/RisingText';
 import { ShopUnavailable } from '@/components/ShopUnavailable';
 
 /**
- * Frame shapes (width ÷ height). Straps are long, so their wide "laid flat"
- * photo goes in wide frames; wrist wraps' tall "rolled up" photo goes in tall
- * ones. `photoFor` picks whichever of a product's two photos fits the frame.
+ * Photo shapes (width ÷ height). Every product has a tall "rolled up" photo
+ * (4:5) and a wide "laid flat" one (16:9). `photoFor` picks whichever fits a
+ * frame best, and frames then take that photo's exact shape.
  */
 const WIDE = 16 / 9;
 const TALL = 4 / 5;
@@ -39,10 +40,11 @@ export default function Home() {
   const products = data?.products ?? [];
   const straps = productsInCategory(products, 'lifting-straps');
   const wraps = productsInCategory(products, 'wrist-wraps');
+  const elbows = productsInCategory(products, 'elbow-straps');
 
   return (
     <div className="overflow-hidden">
-      <Hero products={products} straps={straps} wraps={wraps} loading={isLoading} />
+      <Hero elbows={elbows} wraps={wraps} loading={isLoading} />
 
       {isError ? (
         <div className="px-5 md:px-12">
@@ -50,8 +52,9 @@ export default function Home() {
         </div>
       ) : (
         <div className="space-y-3">
-          <MarqueeRow products={wraps} shape="tall" loading={isLoading} />
+          <MarqueeRow products={elbows} shape="tall" loading={isLoading} />
           <MarqueeRow products={straps} shape="wide" reverse loading={isLoading} />
+          <MarqueeRow products={wraps} shape="tall" loading={isLoading} />
         </div>
       )}
 
@@ -59,25 +62,26 @@ export default function Home() {
 
       <section className="mx-auto max-w-[1440px] px-5 pt-20 md:px-12 md:pt-24">
         <h2 className="section-title">Pick your gear</h2>
-        <p className="mt-2 max-w-xl text-haze">
-          Straps lock your grip on pulls. Wraps keep your wrists stacked on presses.
+        <p className="mt-2 max-w-2xl text-haze">
+          Straps lock your grip on pulls. Wraps keep your wrists stacked on presses. Elbow straps keep your elbows snug
+          when the weight gets heavy.
         </p>
-        <div className="mt-9 grid gap-5 md:grid-cols-2 md:gap-7">
-          {/* Straps show their wide "laid flat" shot, wraps their tall "rolled up" one. */}
-          <CategorySign
-            category={CATEGORIES[0]!}
-            products={straps}
-            art={pickProduct(straps, SITE.home.strapsPanel)}
-            photoShape={WIDE}
-            loading={isLoading}
-          />
-          <CategorySign
-            category={CATEGORIES[1]!}
-            products={wraps}
-            art={pickProduct(wraps, SITE.home.wrapsPanel)}
-            photoShape={TALL}
-            loading={isLoading}
-          />
+        <div className="mt-9 grid gap-5 lg:grid-cols-3 lg:gap-6">
+          {(
+            [
+              ['lifting-straps', straps, SITE.home.strapsPanel],
+              ['wrist-wraps', wraps, SITE.home.wrapsPanel],
+              ['elbow-straps', elbows, SITE.home.elbowPanel],
+            ] as const
+          ).map(([slug, list, handle]) => (
+            <CategorySign
+              key={slug}
+              category={getCategory(slug)!}
+              products={list}
+              art={pickProduct(list, handle)}
+              loading={isLoading}
+            />
+          ))}
         </div>
       </section>
 
@@ -88,169 +92,151 @@ export default function Home() {
 
 /* ── Hero ─────────────────────────────────────────────────────────────────── */
 
-function Hero({
-  products,
-  straps,
-  wraps,
-  loading,
-}: {
-  products: ShopProduct[];
-  straps: ShopProduct[];
-  wraps: ShopProduct[];
-  loading: boolean;
-}) {
-  const stackRef = useRef<HTMLDivElement>(null);
-  useParallax(stackRef);
-
-  const main = pickProduct(straps.length ? straps : products, SITE.home.heroMain);
-  const used = new Set(main ? [main.handle] : []);
-  const sideA = pickProduct(wraps.length ? wraps : products, SITE.home.heroSide[0], used);
-  if (sideA) used.add(sideA.handle);
-  const sideB = pickProduct(wraps.length ? wraps : products, SITE.home.heroSide[1], used);
+function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopProduct[]; loading: boolean }) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  useParallax(stageRef);
 
   return (
-    <section className="relative isolate mx-auto grid max-w-[1440px] items-center gap-6 px-5 pb-14 pt-4 md:px-12 md:pb-20 md:pt-12 lg:min-h-[640px] lg:grid-cols-2">
+    <section className="relative isolate mx-auto max-w-[1440px] px-5 pb-16 pt-8 text-center md:px-12 md:pb-24 md:pt-10">
+      {/* Spotlight behind the boxes */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            'radial-gradient(620px 440px at 75% 45%, rgba(255,79,163,0.30), transparent 70%), radial-gradient(520px 380px at 8% 95%, rgba(63,230,224,0.14), transparent 70%)',
-          maskImage: 'linear-gradient(to bottom, black 70%, transparent)',
-          WebkitMaskImage: 'linear-gradient(to bottom, black 70%, transparent)',
+            'radial-gradient(520px 380px at 50% 30%, rgba(255,79,163,0.30), transparent 70%), radial-gradient(380px 300px at 30% 36%, rgba(255,178,62,0.16), transparent 70%), radial-gradient(380px 300px at 70% 36%, rgba(63,230,224,0.14), transparent 70%)',
         }}
       />
 
-      <div className="relative z-10">
-        <h1
-          className="font-display text-[clamp(56px,8.4vw,128px)] leading-[0.92]"
-          style={{ textShadow: '0 0 40px rgba(255,79,163,0.45)' }}
-        >
-          <RisingText lines={['Beyond', 'strength.']} />
-        </h1>
-        <p
-          className="fade-in mt-5 max-w-[30em] text-[17px] text-haze md:mt-7 md:text-xl"
-          style={{ animationDelay: '0.9s' }}
-        >
-          Lifting straps and wrist wraps covered in original anime-inspired art. Built for heavy pulls, made to be seen.
-        </p>
-        <div className="fade-in mt-8 flex flex-wrap gap-3.5" style={{ animationDelay: '1.1s' }}>
-          <Link href="/category/lifting-straps" className="btn btn-primary">
-            Shop lifting straps
-          </Link>
-          <Link href="/category/wrist-wraps" className="btn btn-ghost">
-            Shop wrist wraps
-          </Link>
-        </div>
-      </div>
-
-      {/*
-        A wide strap card in front, two tall wrist wrap cards fanned out behind it.
-        Sizes are percentages of a 10:9 box, so the cards keep the photos' shapes
-        (16:9 and 4:5) at every screen width. The right margin leaves room for the kanji.
-      */}
-      <div className="relative order-first pr-[40px] md:pr-[84px] lg:order-none">
-        <div ref={stackRef} className="relative mx-auto aspect-[10/9] w-full max-w-[600px] [perspective:1200px]">
-          <StackCard
-            product={sideA}
-            loading={loading}
-            depth={14}
-            delay={0.25}
-            tilt={-7}
-            frame={TALL}
-            className="left-[4%] top-0 z-[1] h-[58%] w-[42%]"
-          />
-          <StackCard
-            product={sideB}
-            loading={loading}
-            depth={20}
-            delay={0.45}
-            tilt={7}
-            frame={TALL}
-            className="right-[4%] top-[6%] z-[1] h-[58%] w-[42%]"
-          />
-          <StackCard
-            product={main}
-            loading={loading}
-            depth={34}
-            delay={0.65}
-            frame={WIDE}
-            labelled
-            ring
-            className="bottom-[3%] left-[5.5%] z-[3] h-[56%] w-[89%]"
-          />
-        </div>
-      </div>
-
+      {/* Two floating boxes, one per category. The right one sits a little lower. */}
       <div
-        className="absolute right-1.5 top-1 w-[34px] text-sakura/70 md:right-5 md:top-9 md:w-[60px]"
-        aria-hidden="true"
+        ref={stageRef}
+        className="relative mx-auto flex max-w-[600px] items-start justify-center gap-5 [perspective:1200px] md:gap-12"
       >
+        <FloatBox
+          slug="elbow-straps"
+          product={pickProduct(elbows, SITE.home.heroElbow)}
+          loading={loading}
+          tilt={-6}
+          delay={0.15}
+          bobDelay={0}
+          depth={20}
+        />
+        <FloatBox
+          slug="wrist-wraps"
+          product={pickProduct(wraps, SITE.home.heroWrist)}
+          loading={loading}
+          tilt={6}
+          delay={0.35}
+          bobDelay={-3.4}
+          depth={32}
+          className="mt-8 md:mt-12"
+        />
+      </div>
+
+      <h1
+        className="mt-6 font-display text-[clamp(64px,15vw,150px)] leading-[0.95] md:mt-8"
+        style={{ textShadow: '0 0 50px rgba(255,79,163,0.5)' }}
+      >
+        <RisingText lines={['Szn 1.0']} stagger={70} startDelay={450} />
+      </h1>
+      <p
+        className="fade-in mt-3 font-display text-[clamp(17px,2.4vw,30px)] text-haze md:mt-4"
+        style={{ animationDelay: '1.1s' }}
+      >
+        One-time Limited Edition Drop
+      </p>
+      <div className="fade-in mt-8 flex flex-wrap justify-center gap-3.5" style={{ animationDelay: '1.3s' }}>
+        <Link href="/products" className="btn btn-primary">
+          Shop the drop
+        </Link>
+        <Link href="/category/lifting-straps" className="btn btn-ghost">
+          Lifting straps
+        </Link>
+      </div>
+
+      <div className="absolute right-6 top-10 hidden w-[56px] text-sakura/70 lg:block" aria-hidden="true">
         <KanjiMark className="h-auto w-full" strokeWidth={30} />
       </div>
     </section>
   );
 }
 
-function StackCard({
+/**
+ * A photo box that floats gently up and down, glows in the photo's own colour
+ * and catches a sweep of light now and then. It opens the category. The box
+ * takes the photo's exact shape, so nothing is cut off.
+ */
+function FloatBox({
+  slug,
   product,
   loading,
-  depth,
+  tilt,
   delay,
-  frame,
-  className,
-  tilt = 0,
-  labelled = false,
-  ring = false,
+  bobDelay,
+  depth,
+  className = '',
 }: {
+  slug: CategorySlug;
   product: ShopProduct | undefined;
   loading: boolean;
-  depth: number;
-  delay: number;
-  /** The card's shape (width ÷ height), used to choose the photo that fits it. */
-  frame: number;
-  className: string;
   /** Resting angle in degrees. */
-  tilt?: number;
-  labelled?: boolean;
-  ring?: boolean;
+  tilt: number;
+  /** Seconds before the box flies in. */
+  delay: number;
+  /** Offsets the floating so the two boxes don't move in step. */
+  bobDelay: number;
+  /** How far the box drifts with the mouse. */
+  depth: number;
+  className?: string;
 }) {
-  const category = product ? getCategory(categorizeProduct(product)) : undefined;
+  const category = getCategory(slug)!;
+  const photo = product ? photoFor(product, TALL) : null;
+  const aspect = product ? photoAspect(product, photo, TALL) : TALL;
+  const tint = useImageTint(photo) ?? `rgb(${ACCENT_STYLES[category.accent].rgb})`;
+  const motion = { '--tilt': `${tilt}deg`, animationDelay: `${bobDelay}s` } as CSSProperties;
+
   return (
-    // Outer element runs the "deal in" animation; the middle one follows the mouse; the inner one is tilted.
-    <div className={`deal-in absolute ${className}`} style={{ animationDelay: `${delay}s` }}>
-      <div
-        data-depth={depth}
-        className="h-full w-full transition-transform duration-200 ease-out will-change-transform"
-      >
-        <div className="h-full w-full" style={tilt ? { transform: `rotate(${tilt}deg)` } : undefined}>
-          {product ? (
-            <Link
-              href={`/products/${product.handle}`}
-              className="relative block h-full w-full overflow-hidden rounded-[22px] bg-plum shadow-[0_30px_80px_rgba(0,0,0,0.5)] md:rounded-[26px]"
-              style={ring ? { boxShadow: '0 0 0 2px #ff4fa3, 0 30px 100px rgba(255,79,163,0.4)' } : undefined}
-              aria-label={product.title}
-            >
-              <img
-                src={shopifySized(getProductImage(product.handle, photoFor(product, frame)), labelled ? 1100 : 600)}
-                alt=""
-                className="h-full w-full object-cover"
-                fetchPriority={labelled ? 'high' : 'auto'}
-              />
-              {labelled && (
-                <span className="absolute left-3 top-3 rounded-[12px] bg-paper px-3 py-2 leading-tight text-night xl:left-4 xl:top-4 xl:rounded-[14px] xl:px-3.5 xl:py-2.5">
-                  <strong className="block font-display text-[14px] font-normal xl:text-[17px]">{product.title}</strong>
-                  <span className="text-[12px] font-medium xl:text-sm">
-                    {category?.name} · {priceLabel(product)}
-                  </span>
-                </span>
-              )}
+    // Outer: flies in. Middle: follows the mouse. Inner: floats.
+    <div className={`cine-in relative w-[44%] max-w-[230px] ${className}`} style={{ animationDelay: `${delay}s` }}>
+      <div data-depth={depth} className="transition-transform duration-200 ease-out will-change-transform">
+        <div className="float-bob" style={motion}>
+          {product && photo ? (
+            <Link href={`/category/${slug}`} className="group relative block" data-testid={`float-${slug}`}>
+              <span
+                className="sheen relative block overflow-hidden rounded-[20px] bg-plum md:rounded-[24px]"
+                style={{
+                  aspectRatio: aspect,
+                  boxShadow: `0 0 0 2px ${tint}, 0 26px 80px -8px color-mix(in srgb, ${tint} 55%, transparent)`,
+                }}
+              >
+                <img
+                  src={shopifySized(photo, 600)}
+                  alt={product.title}
+                  fetchPriority="high"
+                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
+                />
+              </span>
+              <span
+                className={`absolute -bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-bold shadow-[0_8px_24px_rgba(0,0,0,0.4)] md:px-4 md:py-2 md:text-[15px] ${ACCENT_STYLES[category.accent].chip}`}
+              >
+                {category.name} →
+              </span>
             </Link>
           ) : (
-            <div className={`h-full w-full rounded-[22px] md:rounded-[26px] ${loading ? 'skeleton' : 'bg-plum'}`} />
+            <div
+              className={`rounded-[20px] md:rounded-[24px] ${loading ? 'skeleton' : 'bg-plum'}`}
+              style={{ aspectRatio: TALL }}
+            />
           )}
         </div>
       </div>
+      {/* Coloured light on the "floor", shrinking as the box rises */}
+      <div
+        aria-hidden="true"
+        className="float-shadow mx-auto mt-9 h-5 w-[80%] rounded-[50%] blur-xl"
+        style={{ background: tint, animationDelay: `${bobDelay}s` }}
+      />
     </div>
   );
 }
@@ -296,17 +282,14 @@ function MarqueeRow({
   reverse?: boolean;
   loading: boolean;
 }) {
-  // Tiles match the photo shapes (16:9 and 4:5), so photos are barely cropped.
-  const tile =
-    shape === 'wide'
-      ? 'h-[135px] w-[240px] md:h-[180px] md:w-[320px]'
-      : 'h-[200px] w-[160px] md:h-[260px] md:w-[208px]';
+  // Every tile has the same height and takes its photo's own shape, so no photo is cut off.
+  const tile = shape === 'wide' ? 'h-[135px] md:h-[180px]' : 'h-[200px] md:h-[260px]';
   const frameAspect = shape === 'wide' ? WIDE : TALL;
   if (loading) {
     return (
       <div className="flex gap-4 overflow-hidden px-5">
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className={`skeleton flex-none rounded-[20px] ${tile}`} />
+          <div key={i} className={`skeleton flex-none rounded-[20px] ${tile}`} style={{ aspectRatio: frameAspect }} />
         ))}
       </div>
     );
@@ -326,16 +309,18 @@ function MarqueeRow({
       >
         {items.map((p, i) => {
           const duplicate = i >= base.length;
+          const photo = photoFor(p, frameAspect);
           return (
             <Link
               key={`${p.id}-${i}`}
               href={`/products/${p.handle}`}
               className={`group relative flex-none overflow-hidden rounded-[20px] bg-plum ${tile}`}
+              style={{ aspectRatio: photoAspect(p, photo, frameAspect) }}
               tabIndex={duplicate ? -1 : undefined}
               aria-hidden={duplicate ? true : undefined}
             >
               <img
-                src={shopifySized(getProductImage(p.handle, photoFor(p, frameAspect)), 600)}
+                src={shopifySized(getProductImage(p.handle, photo), 600)}
                 alt=""
                 loading="lazy"
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.06]"
@@ -400,54 +385,47 @@ function CategorySign({
   category,
   products,
   art,
-  photoShape,
   loading,
 }: {
   category: CategoryDef;
   products: ShopProduct[];
   art: ShopProduct | undefined;
-  /** Which of the product's photos to show: WIDE or TALL. */
-  photoShape: number;
   loading: boolean;
 }) {
-  const aqua = category.accent === 'aqua';
+  const accent = ACCENT_STYLES[category.accent];
   const count = products.length;
   const price = fromPrice(products);
-  const photo = art ? photoFor(art, photoShape) : null;
-  // On phones the photo sits above the text; on wider screens it fills the panel behind it.
-  const photoBox =
-    'absolute inset-x-0 top-0 -z-20 h-[64%] [mask-image:linear-gradient(to_bottom,#000_70%,transparent)] md:h-full md:[mask-image:none]';
+  // The wide "laid flat" shot, in a box of exactly its shape.
+  const photo = art ? photoFor(art, WIDE) : null;
+  const aspect = art ? photoAspect(art, photo, WIDE) : WIDE;
+  // Phones: photo above the text. Tablets: side by side. Desktops: three columns, photo on top.
   return (
     <Link
       href={`/category/${category.slug}`}
       data-testid={`sign-${category.slug}`}
-      className={`flicker-on-hover group relative isolate flex min-h-[360px] flex-col justify-end overflow-hidden rounded-[28px] bg-plum/50 p-6 transition-shadow duration-300 md:min-h-[440px] md:p-8 ${
-        aqua
-          ? 'shadow-[inset_0_0_0_2px_rgba(63,230,224,0.5)] hover:shadow-[inset_0_0_0_3px_#3fe6e0,0_0_70px_rgba(63,230,224,0.35)]'
-          : 'shadow-[inset_0_0_0_2px_rgba(255,79,163,0.5)] hover:shadow-[inset_0_0_0_3px_#ff4fa3,0_0_70px_rgba(255,79,163,0.35)]'
-      }`}
+      className="accent-ring flicker-on-hover group flex flex-col overflow-hidden rounded-[28px] bg-plum/60 md:flex-row lg:flex-col"
+      style={{ '--accent': `rgb(${accent.rgb})` } as CSSProperties}
     >
-      {art && photo ? (
-        <ProductPhoto
-          src={getProductImage(art.handle, photo)}
-          alt=""
-          className={photoBox}
-          imgClassName="object-top transition-transform duration-700 group-hover:scale-105"
-        />
-      ) : (
-        <div className={`${photoBox} ${loading ? 'skeleton' : 'bg-plum'}`} />
-      )}
       <div
-        className="absolute inset-0 -z-10"
-        style={{
-          background: 'linear-gradient(180deg, rgba(18,12,43,0) 45%, rgba(18,12,43,0.7) 68%, rgba(18,12,43,0.96) 90%)',
-        }}
-      />
-      <h3 className="text-[34px] [text-shadow:0_2px_18px_rgba(18,12,43,0.9)] md:text-5xl">{category.name}</h3>
-      <p className="mt-2 text-haze [text-shadow:0_2px_18px_rgba(18,12,43,0.9)]">{category.tagline}</p>
-      <div className="mt-4 flex flex-wrap gap-2.5">
-        {count > 0 && <span className="chip">{count} designs</span>}
-        {price && <span className={`chip ${aqua ? 'bg-aqua text-night' : 'bg-sakura text-night'}`}>From {price}</span>}
+        className={`relative w-full shrink-0 overflow-hidden md:w-[55%] lg:w-full ${!art && loading ? 'skeleton' : 'bg-plum'}`}
+        style={{ aspectRatio: aspect }}
+      >
+        {art && photo && (
+          <img
+            src={shopifySized(getProductImage(art.handle, photo), 900)}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        )}
+      </div>
+      <div className="flex flex-1 flex-col justify-center p-6 md:p-8 lg:p-7">
+        <h3 className="text-[30px] leading-tight md:text-4xl">{category.name}</h3>
+        <p className="mt-2 text-haze">{category.tagline}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          {count > 0 && <span className="chip">{count} designs</span>}
+          {price && <span className={`chip ${accent.chip}`}>From {price}</span>}
+        </div>
       </div>
     </Link>
   );
