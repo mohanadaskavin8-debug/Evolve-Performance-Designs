@@ -76,7 +76,7 @@ function Header() {
               alt=""
               className="h-9 w-9 object-contain transition-transform duration-500 group-hover:rotate-[-12deg] md:h-10 md:w-10"
             />
-            <span className="font-display text-xl">{SITE.businessName}</span>
+            <span className="whitespace-nowrap font-display text-xl">{SITE.businessName}</span>
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
@@ -88,7 +88,7 @@ function Header() {
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'rounded-full px-4 py-2 font-medium transition-colors',
+                    'whitespace-nowrap rounded-full px-2.5 py-2 font-medium transition-colors lg:px-4',
                     active ? 'bg-paper/10 text-paper' : 'text-haze hover:text-paper',
                   )}
                 >

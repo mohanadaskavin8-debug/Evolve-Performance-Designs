@@ -23,9 +23,9 @@ export const SITE = {
    * existing or sells out, the page simply picks another product from the same category.
    */
   home: {
-    /** Tall card in the middle of the hero (a lifting strap looks best). */
-    heroMain: 'midnight-syndicate',
-    /** The two wide cards around it (wrist wraps look best). */
+    /** Wide card at the front of the hero (a lifting strap looks best). "night-ops" is Akira Nights. */
+    heroMain: 'night-ops',
+    /** The two tall cards behind it (wrist wraps look best). */
     heroSide: ['test', 'soccer'],
     /** Background art for the two "Pick your gear" panels. */
     strapsPanel: 'midnight-assassin',
