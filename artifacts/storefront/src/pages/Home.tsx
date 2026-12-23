@@ -51,11 +51,7 @@ export default function Home() {
           <ShopUnavailable />
         </div>
       ) : (
-        <div className="space-y-3">
-          <MarqueeRow products={elbows} shape="tall" loading={isLoading} />
-          <MarqueeRow products={straps} shape="wide" reverse loading={isLoading} />
-          <MarqueeRow products={wraps} shape="tall" loading={isLoading} />
-        </div>
+        <MarqueeRow products={mix(elbows, wraps, straps)} loading={isLoading} />
       )}
 
       <Perks sizes={sizesOffered(products)} />
@@ -269,27 +265,25 @@ function useParallax(ref: React.RefObject<HTMLDivElement | null>) {
   }, [ref]);
 }
 
-/* ── Marquee rows ─────────────────────────────────────────────────────────── */
+/* ── Scrolling row ────────────────────────────────────────────────────────── */
 
-function MarqueeRow({
-  products,
-  shape,
-  reverse = false,
-  loading,
-}: {
-  products: ShopProduct[];
-  shape: 'wide' | 'tall';
-  reverse?: boolean;
-  loading: boolean;
-}) {
-  // Every tile has the same height and takes its photo's own shape, so no photo is cut off.
-  const tile = shape === 'wide' ? 'h-[135px] md:h-[180px]' : 'h-[200px] md:h-[260px]';
-  const frameAspect = shape === 'wide' ? WIDE : TALL;
+/** One from each list in turn, so the row mixes the three kinds of gear. */
+function mix<T>(...lists: T[][]): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < Math.max(0, ...lists.map((l) => l.length)); i++) {
+    for (const list of lists) if (list[i]) out.push(list[i]!);
+  }
+  return out;
+}
+
+/** A single slow row of every design, all in the same tall tile shape. Pauses on hover. */
+function MarqueeRow({ products, loading }: { products: ShopProduct[]; loading: boolean }) {
+  const tile = 'h-[200px] md:h-[250px]';
   if (loading) {
     return (
       <div className="flex gap-4 overflow-hidden px-5">
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className={`skeleton flex-none rounded-[20px] ${tile}`} style={{ aspectRatio: frameAspect }} />
+          <div key={i} className={`skeleton flex-none rounded-[20px] ${tile}`} style={{ aspectRatio: TALL }} />
         ))}
       </div>
     );
@@ -298,24 +292,19 @@ function MarqueeRow({
   // Repeat short lists so the row is always wider than the screen, then double it for a seamless loop.
   const base = products.length < 8 ? [...products, ...products, ...products] : products;
   const items = [...base, ...base];
-  const speed = Math.max(30, base.length * 4.5);
+  const speed = Math.max(40, base.length * 6.5);
   return (
     <div className="marquee py-1.5">
-      <div
-        className="flex w-max gap-4 animate-marquee"
-        style={
-          { '--marquee-duration': `${speed}s`, animationDirection: reverse ? 'reverse' : 'normal' } as CSSProperties
-        }
-      >
+      <div className="flex w-max gap-4 animate-marquee" style={{ '--marquee-duration': `${speed}s` } as CSSProperties}>
         {items.map((p, i) => {
           const duplicate = i >= base.length;
-          const photo = photoFor(p, frameAspect);
+          const photo = photoFor(p, TALL);
           return (
             <Link
               key={`${p.id}-${i}`}
               href={`/products/${p.handle}`}
               className={`group relative flex-none overflow-hidden rounded-[20px] bg-plum ${tile}`}
-              style={{ aspectRatio: photoAspect(p, photo, frameAspect) }}
+              style={{ aspectRatio: photoAspect(p, photo, TALL) }}
               tabIndex={duplicate ? -1 : undefined}
               aria-hidden={duplicate ? true : undefined}
             >
