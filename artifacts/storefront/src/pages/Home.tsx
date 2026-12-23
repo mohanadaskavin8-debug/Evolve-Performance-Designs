@@ -1,23 +1,12 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { Link } from 'wouter';
-import { ShieldCheck, Sparkles, Ruler, Truck } from 'lucide-react';
 import {
   useListFeaturedShopProducts,
   getListFeaturedShopProductsQueryKey,
   type ShopProduct,
 } from '@workspace/api-client-react';
 import { ACCENT_STYLES, getCategory, type CategoryDef, type CategorySlug } from '@/lib/categories';
-import {
-  fromPrice,
-  joinList,
-  moneyShort,
-  photoAspect,
-  photoFor,
-  pickProduct,
-  productsInCategory,
-  sizesOffered,
-  useAllProducts,
-} from '@/lib/shop';
+import { fromPrice, photoAspect, photoFor, pickProduct, productsInCategory, useAllProducts } from '@/lib/shop';
 import { useImageTint } from '@/lib/tint';
 import { getProductImage } from '@/lib/utils';
 import { SITE } from '@/content/site';
@@ -53,8 +42,6 @@ export default function Home() {
       ) : (
         <MarqueeRow products={mix(elbows, wraps, straps)} loading={isLoading} />
       )}
-
-      <Perks sizes={sizesOffered(products)} />
 
       <section className="mx-auto max-w-[1440px] px-5 pt-20 md:px-12 md:pt-24">
         <h2 className="section-title">Pick your gear</h2>
@@ -322,49 +309,6 @@ function MarqueeRow({ products, loading }: { products: ShopProduct[]; loading: b
         })}
       </div>
     </div>
-  );
-}
-
-/* ── Perks ────────────────────────────────────────────────────────────────── */
-
-function Perks({ sizes }: { sizes: string[] }) {
-  const perks = [
-    {
-      icon: Sparkles,
-      title: 'Original art',
-      text: 'Anime- and movie-inspired designs you won’t see on anyone else’s bar.',
-    },
-    {
-      icon: Ruler,
-      title: 'Your size',
-      text:
-        sizes.length > 1 ? `Every design comes in ${joinList(sizes)}.` : 'Pick the size that fits you on each design.',
-    },
-    SITE.freeShippingThresholdCents
-      ? {
-          icon: Truck,
-          title: `Free shipping over ${moneyShort(SITE.freeShippingThresholdCents)}`,
-          text: 'We ship worldwide. Rates for smaller orders are shown at checkout.',
-        }
-      : { icon: Truck, title: 'Ships worldwide', text: 'Shipping options and rates are shown at checkout.' },
-    {
-      icon: ShieldCheck,
-      title: 'Secure checkout',
-      text: 'Payment is handled by Shopify, so your card details never touch our site.',
-    },
-  ];
-  return (
-    <section className="mx-auto max-w-[1440px] px-5 pt-16 md:px-12 md:pt-20">
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {perks.map(({ icon: Icon, title, text }, i) => (
-          <li key={title} className="rounded-3xl bg-plum/60 p-6 ring-1 ring-paper/5">
-            <Icon className={`h-7 w-7 ${i % 2 ? 'text-sakura' : 'text-aqua'}`} aria-hidden="true" />
-            <h3 className="mt-4 text-lg">{title}</h3>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-haze">{text}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

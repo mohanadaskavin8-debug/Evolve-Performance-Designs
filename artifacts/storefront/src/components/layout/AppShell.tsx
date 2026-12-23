@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, ShoppingBag, UserRound, X } from 'lucide-react';
@@ -6,8 +6,7 @@ import { SITE } from '@/content/site';
 import { useCart } from '@/lib/cart';
 import { useAccount } from '@/lib/account';
 import { cn } from '@/lib/utils';
-import { usePageHue } from '@/lib/pageTheme';
-import TokyoNight from '@/components/TokyoNight';
+import NeonStreet from '@/components/NeonStreet';
 
 const LOGO = `${import.meta.env.BASE_URL}brand/ep-logo-white.png`;
 
@@ -22,8 +21,7 @@ const NAV = [
 export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative isolate flex min-h-[100dvh] flex-col bg-night text-paper">
-      <PageThemeLayer />
-      <TokyoNight />
+      <NeonStreet />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-paper focus:px-4 focus:py-2 focus:text-night"
@@ -39,27 +37,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </main>
       <Footer />
     </div>
-  );
-}
-
-/**
- * Full-page background in the current product's colour (see usePageTheme).
- * The hue glides the short way round the colour wheel between products.
- */
-function PageThemeLayer() {
-  const hue = usePageHue();
-  const last = useRef(330);
-  if (hue != null) {
-    const step = ((((hue - last.current) % 360) + 540) % 360) - 180;
-    last.current += step;
-  }
-  return (
-    <div
-      aria-hidden="true"
-      className="page-theme"
-      data-on={hue != null ? '' : undefined}
-      style={{ '--page-hue': last.current } as CSSProperties}
-    />
   );
 }
 
@@ -168,7 +145,7 @@ function Header() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-30 overflow-y-auto bg-night/95 px-5 pb-10 pt-[120px] backdrop-blur-xl lg:hidden"
+            className="fixed inset-0 z-30 overflow-y-auto bg-night/[0.97] px-5 pb-10 pt-[120px] lg:hidden"
           >
             <ul className="flex flex-col gap-2">
               {[
