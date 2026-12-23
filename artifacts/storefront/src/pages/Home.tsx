@@ -40,7 +40,7 @@ export default function Home() {
   const products = data?.products ?? [];
   const straps = productsInCategory(products, 'lifting-straps');
   const wraps = productsInCategory(products, 'wrist-wraps');
-  const elbows = productsInCategory(products, 'elbow-straps');
+  const elbows = productsInCategory(products, 'elbow-wraps');
 
   return (
     <div className="overflow-hidden">
@@ -59,7 +59,7 @@ export default function Home() {
       <section className="mx-auto max-w-[1440px] px-5 pt-20 md:px-12 md:pt-24">
         <h2 className="section-title">Pick your gear</h2>
         <p className="mt-2 max-w-2xl text-haze">
-          Straps lock your grip on pulls. Wraps keep your wrists stacked on presses. Elbow straps keep your elbows snug
+          Straps lock your grip on pulls. Wraps keep your wrists stacked on presses. Elbow wraps keep your elbows snug
           when the weight gets heavy.
         </p>
         <div className="mt-9 grid gap-5 lg:grid-cols-3 lg:gap-6">
@@ -67,7 +67,7 @@ export default function Home() {
             [
               ['lifting-straps', straps, SITE.home.strapsPanel],
               ['wrist-wraps', wraps, SITE.home.wrapsPanel],
-              ['elbow-straps', elbows, SITE.home.elbowPanel],
+              ['elbow-wraps', elbows, SITE.home.elbowPanel],
             ] as const
           ).map(([slug, list, handle]) => (
             <CategorySign
@@ -110,7 +110,7 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
         className="relative mx-auto flex max-w-[600px] items-start justify-center gap-5 [perspective:1200px] md:gap-12"
       >
         <FloatBox
-          slug="elbow-straps"
+          slug="elbow-wraps"
           product={pickProduct(elbows, SITE.home.heroElbow)}
           loading={loading}
           tilt={-6}
@@ -134,7 +134,7 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
         className="mt-6 font-display text-[clamp(64px,15vw,150px)] leading-[0.95] md:mt-8"
         style={{ textShadow: '0 0 50px rgba(255,79,163,0.5)' }}
       >
-        <RisingText lines={['Szn 1.0']} stagger={70} startDelay={450} />
+        <RisingText lines={['Season 1']} stagger={70} startDelay={450} />
       </h1>
       <p
         className="fade-in mt-3 font-display text-[clamp(17px,2.4vw,30px)] text-haze md:mt-4"
@@ -147,7 +147,7 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
           Shop the drop
         </Link>
         <Link href="/category/lifting-straps" className="btn btn-ghost">
-          Lifting straps
+          Lifting Straps
         </Link>
       </div>
 

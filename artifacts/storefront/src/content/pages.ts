@@ -24,10 +24,10 @@ const RETURN_POLICY_HTML = `
 `;
 
 const FAQ_HTML = `
-  <h2>What is the difference between wrist wraps, lifting straps and elbow straps?</h2>
-  <p>Wrist wraps support and stabilize your wrists during pressing and other heavy lifts. Lifting straps wrap around the bar to improve your grip during pulling movements such as deadlifts, rows, and shrugs. Elbow straps wrap around your elbows for snug, warm support during heavy presses and squats.</p>
+  <h2>What is the difference between wrist wraps, lifting straps and elbow wraps?</h2>
+  <p>Wrist wraps support and stabilize your wrists during pressing and other heavy lifts. Lifting straps wrap around the bar to improve your grip during pulling movements such as deadlifts, rows, and shrugs. Elbow wraps go around your elbows for snug, warm support during heavy presses and squats.</p>
   <h2>How do I choose the right product?</h2>
-  <p>Choose Wrist Wraps when you want wrist support. Choose Lifting Straps when grip fatigue limits your pulling exercises. Choose Elbow Straps when you want extra support around your elbows. Check the product page for the available options before adding an item to your cart.</p>
+  <p>Choose Wrist Wraps when you want wrist support. Choose Lifting Straps when grip fatigue limits your pulling exercises. Choose Elbow Wraps when you want extra support around your elbows. Check the product page for the available options before adding an item to your cart.</p>
   <h2>How do I choose a size?</h2>
   <p>Use the size or option information shown on the individual product page. If you are between options or need help before ordering, contact us through the Support page. Customers are responsible for checking their selection because all sales are final.</p>
   <h2>How should I care for my gear?</h2>

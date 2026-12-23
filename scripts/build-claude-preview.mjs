@@ -100,7 +100,7 @@ const indexPath = path.join(out, "index.html");
 let html = await readFile(indexPath, "utf8");
 html = html.replace(
   /<title>[^<]*<\/title>/,
-  '<title>EP GEAR site preview</title>\n    <meta name="claude:search" content="A clickable preview of the EP GEAR online store and its Szn 1.0 limited edition drop of lifting straps, wrist wraps and elbow straps covered in anime-inspired art. Browse the home page, the three category pages, product pages with sizes and photos where the background takes on the colour of each design, a working practice cart, an EP GEAR Rewards page with a pretend signed-in account (points from orders, a progress bar and a free item picker that adds the item to the cart at no cost), help and policy pages. Dark purple night design with pink, aqua and gold neon accents. Checkout and Buy now are switched off in this preview." />',
+  '<title>EP GEAR site preview</title>\n    <meta name="claude:search" content="A clickable preview of the EP GEAR online store and its Season 1 limited edition drop of lifting straps, wrist wraps and elbow wraps covered in anime-inspired art. Browse the home page, the three category pages, product pages with sizes and photos where the background takes on the colour of each design, a working practice cart, an EP GEAR Rewards page with a pretend signed-in account (points from orders, a progress bar and a free item picker that adds the item to the cart at no cost), help and policy pages. Dark purple night design with pink, aqua and gold neon accents. Checkout and Buy now are switched off in this preview." />',
 );
 await writeFile(indexPath, html);
 console.log(`\nDone: ${path.relative(root, out)}`);

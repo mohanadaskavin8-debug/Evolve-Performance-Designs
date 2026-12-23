@@ -7,13 +7,14 @@ import { useCart } from '@/lib/cart';
 import { useAccount } from '@/lib/account';
 import { cn } from '@/lib/utils';
 import { usePageHue } from '@/lib/pageTheme';
+import TokyoNight from '@/components/TokyoNight';
 
 const LOGO = `${import.meta.env.BASE_URL}brand/ep-logo-white.png`;
 
 const NAV = [
-  { href: '/category/lifting-straps', label: 'Lifting straps' },
-  { href: '/category/wrist-wraps', label: 'Wrist wraps' },
-  { href: '/category/elbow-straps', label: 'Elbow straps' },
+  { href: '/category/lifting-straps', label: 'Lifting Straps' },
+  { href: '/category/wrist-wraps', label: 'Wrist Wraps' },
+  { href: '/category/elbow-wraps', label: 'Elbow Wraps' },
   { href: '/products', label: 'All designs' },
   { href: '/support', label: 'Help' },
 ];
@@ -22,6 +23,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative isolate flex min-h-[100dvh] flex-col bg-night text-paper">
       <PageThemeLayer />
+      <TokyoNight />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-paper focus:px-4 focus:py-2 focus:text-night"
@@ -247,9 +249,9 @@ function Footer() {
         <FooterColumn
           title="Shop"
           links={[
-            ['/category/lifting-straps', 'Lifting straps'],
-            ['/category/wrist-wraps', 'Wrist wraps'],
-            ['/category/elbow-straps', 'Elbow straps'],
+            ['/category/lifting-straps', 'Lifting Straps'],
+            ['/category/wrist-wraps', 'Wrist Wraps'],
+            ['/category/elbow-wraps', 'Elbow Wraps'],
             ['/products', 'All designs'],
             ['/cart', 'Cart'],
           ]}

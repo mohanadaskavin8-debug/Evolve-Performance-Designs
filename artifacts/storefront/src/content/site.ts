@@ -5,7 +5,7 @@
 export const SITE = {
   businessName: 'EP GEAR',
   /** One line about the brand, used in the footer. */
-  tagline: 'Lifting straps, wrist wraps and elbow straps covered in original anime-inspired art.',
+  tagline: 'Lifting straps, wrist wraps and elbow wraps covered in original anime-inspired art.',
   /** Thin bar across the very top of every page. Set to null to hide it. */
   announcementBanner: 'Free worldwide shipping on orders over $75' as string | null,
   /**
@@ -24,8 +24,8 @@ export const SITE = {
    */
   home: {
     /**
-     * The two floating boxes above "Szn 1.0". Each shows one design and opens
-     * its category. "silent-volt" is the Silent Volt elbow strap, "soccer" the
+     * The two floating boxes above "Season 1". Each shows one design and opens
+     * its category. "silent-volt" is the Silent Volt elbow wrap, "soccer" the
      * VC Drift wrist wrap.
      */
     heroElbow: 'silent-volt',

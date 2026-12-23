@@ -7,7 +7,7 @@
  * Wrist Wraps because the owner's first catalog consisted of wrist wraps.
  */
 
-export type CategorySlug = 'lifting-straps' | 'wrist-wraps' | 'elbow-straps';
+export type CategorySlug = 'lifting-straps' | 'wrist-wraps' | 'elbow-wraps';
 
 export type Accent = 'aqua' | 'sakura' | 'gold';
 
@@ -35,7 +35,7 @@ export interface CategoryDef {
 export const CATEGORIES: CategoryDef[] = [
   {
     slug: 'lifting-straps',
-    name: 'Lifting straps',
+    name: 'Lifting Straps',
     tagline: 'For deadlifts, rows and shrugs.',
     intro: 'Straps lock your grip to the bar, so your back and legs can keep pulling after your hands would quit.',
     accent: 'aqua',
@@ -43,24 +43,28 @@ export const CATEGORIES: CategoryDef[] = [
   },
   {
     slug: 'wrist-wraps',
-    name: 'Wrist wraps',
+    name: 'Wrist Wraps',
     tagline: 'For bench, overhead and dips.',
     intro: 'Wraps keep your wrists stacked and supported under heavy presses.',
     accent: 'sakura',
     productType: 'Wrist Wraps',
   },
   {
-    slug: 'elbow-straps',
-    name: 'Elbow straps',
+    slug: 'elbow-wraps',
+    name: 'Elbow Wraps',
     tagline: 'For heavy presses and squats.',
-    intro: 'Elbow straps wrap your elbows snug and warm, for extra support when the weight gets heavy.',
+    intro: 'Elbow wraps keep your elbows snug and warm, for extra support when the weight gets heavy.',
     accent: 'gold',
     productType: 'Elbow Supports',
   },
 ];
 
+/** Old addresses that still open the right category. */
+const SLUG_ALIASES: Record<string, CategorySlug> = { 'elbow-straps': 'elbow-wraps' };
+
 export function getCategory(slug: string | undefined): CategoryDef | undefined {
-  return CATEGORIES.find((c) => c.slug === slug);
+  const wanted = (slug && SLUG_ALIASES[slug]) || slug;
+  return CATEGORIES.find((c) => c.slug === wanted);
 }
 
 interface CategorizableProduct {
@@ -83,7 +87,7 @@ export function categorizeProduct(p: CategorizableProduct): CategorySlug {
   // Shopify product types used by this store: "Weight Lifting Wrist Wraps",
   // "Weight Lifting Straps" and "Elbow Supports".
   // Check elbow and wrist before "strap", which is the broadest word.
-  if (type.includes('elbow')) return 'elbow-straps';
+  if (type.includes('elbow')) return 'elbow-wraps';
   if (type.includes('wrist wrap') || type.includes('wrist')) return 'wrist-wraps';
   if (type.includes('lifting strap') || type.includes('strap')) return 'lifting-straps';
 
@@ -93,7 +97,7 @@ export function categorizeProduct(p: CategorizableProduct): CategorySlug {
   // "Soccer" kept its original "wrist-wraps" handle and is intentionally
   // kept in Wrist Wraps by this match.
   const text = `${p.title ?? ''} ${p.handle ?? ''}`.toLowerCase();
-  if (text.includes('elbow')) return 'elbow-straps';
+  if (text.includes('elbow')) return 'elbow-wraps';
   if (text.includes('wrist')) return 'wrist-wraps';
   if (WRIST_WRAP_DESIGNS.some((name) => text.includes(name))) return 'wrist-wraps';
   return 'wrist-wraps';
