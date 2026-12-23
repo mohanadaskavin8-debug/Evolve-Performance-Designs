@@ -31,7 +31,14 @@ const PREVIEW_CHECKOUT_URL = 'preview:checkout';
 const reply = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 
-const emptyCart = (): ShopCart => ({ id: null, checkoutUrl: null, totalQuantity: 0, subtotalInCents: 0, lines: [] });
+const emptyCart = (): ShopCart => ({
+  id: null,
+  checkoutUrl: null,
+  totalQuantity: 0,
+  subtotalInCents: 0,
+  lines: [],
+  discountCodes: [],
+});
 
 function loadCart(): ShopCart | null {
   try {
@@ -51,6 +58,83 @@ function saveCart(cart: ShopCart | null) {
   }
 }
 
+// ── Pretend rewards account (Claude preview only) ──
+
+const PROGRAM = { pointsPerDollar: 1, freeItemPoints: 250 };
+const SIGNED_IN_KEY = 'ep_preview_signed_in';
+const LEDGER_KEY = 'ep_preview_rewards';
+
+type PreviewReward = {
+  code: string;
+  points: number;
+  productTitle: string;
+  variantTitle: string | null;
+  valueCents: number;
+  createdAt: string;
+  variantId: string;
+};
+
+/** A few made-up orders so the account page has something to show. */
+const DEMO_ORDERS = [
+  { id: 'demo-5', name: '#1005', processedAt: '2026-12-18T15:20:00Z', points: 24, status: 'pending' as const },
+  { id: 'demo-4', name: '#1004', processedAt: '2026-12-09T18:05:00Z', points: 54, status: 'earned' as const },
+  { id: 'demo-3', name: '#1003', processedAt: '2026-11-27T12:40:00Z', points: 84, status: 'earned' as const },
+  { id: 'demo-2', name: '#1002', processedAt: '2026-11-02T09:15:00Z', points: 109, status: 'earned' as const },
+  { id: 'demo-1', name: '#1001', processedAt: '2026-10-14T20:30:00Z', points: 29, status: 'earned' as const },
+];
+
+function previewSignedIn(): boolean {
+  const flag = (window as { __epPreviewSignedIn?: boolean }).__epPreviewSignedIn;
+  if (typeof flag === 'boolean') return flag;
+  try {
+    return localStorage.getItem(SIGNED_IN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+let memoryLedger: { spent: number; rewards: PreviewReward[] } = { spent: 0, rewards: [] };
+
+function rewardLedger(): { spent: number; rewards: PreviewReward[] } {
+  try {
+    const saved = localStorage.getItem(LEDGER_KEY);
+    if (saved) return JSON.parse(saved);
+  } catch {
+    // no storage in this viewer
+  }
+  return memoryLedger;
+}
+
+function saveRewardLedger(ledger: { spent: number; rewards: PreviewReward[] }) {
+  memoryLedger = ledger;
+  try {
+    localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger));
+  } catch {
+    // no storage in this viewer
+  }
+}
+
+function demoCustomer() {
+  const ledger = rewardLedger();
+  const earned = DEMO_ORDERS.filter((o) => o.status === 'earned').reduce((n, o) => n + o.points, 0);
+  const pending = DEMO_ORDERS.filter((o) => o.status === 'pending').reduce((n, o) => n + o.points, 0);
+  const available = Math.max(0, earned - ledger.spent);
+  return {
+    firstName: 'Alex',
+    email: 'alex@example.com',
+    points: {
+      earned,
+      pending,
+      spent: ledger.spent,
+      available,
+      freeItemPoints: PROGRAM.freeItemPoints,
+      toNextReward: Math.max(0, PROGRAM.freeItemPoints - available),
+    },
+    orders: DEMO_ORDERS,
+    rewards: ledger.rewards.map(({ variantId: _omit, ...shown }) => shown),
+  };
+}
+
 export async function installMockShop(): Promise<void> {
   const realFetch = window.fetch.bind(window);
   const snap = (await (await realFetch('snapshot.json')).json()) as Snapshot;
@@ -64,6 +148,22 @@ export async function installMockShop(): Promise<void> {
   let nextLine = 1 + Math.max(0, ...(cart?.lines.map((l) => Number(l.id.split('-').pop()) || 0) ?? []));
 
   const commit = (next: ShopCart) => {
+    // A free-item code takes one unit of its item off; other lines pay full price.
+    const codes = next.discountCodes ?? [];
+    const freeVariants = new Map(rewardLedger().rewards.map((r) => [r.code, r.variantId]));
+    next.lines = next.lines.map((l) => {
+      const original = l.quantity * l.priceInCents;
+      const free = codes.some((d) => freeVariants.get(d.code) === l.merchandiseId);
+      return {
+        ...l,
+        originalLineTotalInCents: original,
+        lineTotalInCents: free ? original - l.priceInCents : original,
+      };
+    });
+    next.discountCodes = codes.map((d) => ({
+      code: d.code,
+      applicable: next.lines.some((l) => freeVariants.get(d.code) === l.merchandiseId),
+    }));
     next.totalQuantity = next.lines.reduce((n, l) => n + l.quantity, 0);
     next.subtotalInCents = next.lines.reduce((n, l) => n + l.lineTotalInCents, 0);
     cart = next;
@@ -122,6 +222,7 @@ export async function installMockShop(): Promise<void> {
               variantTitle: found.variant.title,
               priceInCents: found.variant.priceInCents,
               lineTotalInCents: quantity * found.variant.priceInCents,
+              originalLineTotalInCents: quantity * found.variant.priceInCents,
               imageUrl: found.product.imageUrl ?? null,
             },
           ];
@@ -141,11 +242,49 @@ export async function installMockShop(): Promise<void> {
     return reply({ error: 'Not available in this preview' }, 404);
   }
 
+  // ── Pretend rewards account ──
+  function handleAccount(method: string, path: string, body: Record<string, unknown>): Response {
+    if (method === 'GET' && path === 'me') {
+      return reply({ enabled: true, program: PROGRAM, customer: previewSignedIn() ? demoCustomer() : null });
+    }
+    if (method === 'POST' && path === 'rewards/redeem') {
+      if (!previewSignedIn()) return reply({ error: 'Please sign in first' }, 401);
+      if (demoCustomer().points.available < PROGRAM.freeItemPoints) {
+        return reply({ error: `You need ${PROGRAM.freeItemPoints} points for a free item` }, 400);
+      }
+      const found = variants.get(String(body.variantId));
+      if (!found || !found.variant.availableForSale) return reply({ error: 'That size is sold out' }, 400);
+      const ledger = rewardLedger();
+      const reward = {
+        code: `EPFREE-DEMO-${String(ledger.rewards.length + 1).padStart(4, '0')}`,
+        points: PROGRAM.freeItemPoints,
+        productTitle: found.product.title,
+        variantTitle: found.variant.title === 'Default Title' ? null : found.variant.title,
+        valueCents: found.variant.priceInCents,
+        createdAt: new Date().toISOString(),
+        variantId: found.variant.id,
+      };
+      saveRewardLedger({ spent: ledger.spent + PROGRAM.freeItemPoints, rewards: [...ledger.rewards, reward] });
+      // Add the item like "Add to cart" does, then apply the code.
+      handle('POST', 'cart/lines/add', new URLSearchParams(), {
+        cartId: body.cartId,
+        variantId: found.variant.id,
+        quantity: 1,
+      });
+      const withItem = cart!;
+      commit({ ...withItem, discountCodes: [...withItem.discountCodes, { code: reward.code, applicable: true }] });
+      const { variantId: _omit, ...shown } = reward;
+      return reply({ reward: shown, cart });
+    }
+    return reply({ error: 'Not available in this preview' }, 404);
+  }
+
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, 'http://preview.local/');
-    const at = url.pathname.indexOf('/api/shop/');
-    if (at < 0) return realFetch(input, init);
+    const shopAt = url.pathname.indexOf('/api/shop/');
+    const accountAt = url.pathname.indexOf('/api/account/');
+    if (shopAt < 0 && accountAt < 0) return realFetch(input, init);
     const method = (init?.method ?? 'GET').toUpperCase();
     let body: Record<string, unknown> = {};
     try {
@@ -153,6 +292,7 @@ export async function installMockShop(): Promise<void> {
     } catch {
       // not JSON: leave empty
     }
-    return handle(method, url.pathname.slice(at + '/api/shop/'.length), url.searchParams, body);
+    if (accountAt >= 0) return handleAccount(method, url.pathname.slice(accountAt + '/api/account/'.length), body);
+    return handle(method, url.pathname.slice(shopAt + '/api/shop/'.length), url.searchParams, body);
   };
 }

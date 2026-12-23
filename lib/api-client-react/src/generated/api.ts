@@ -20,10 +20,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountStatus,
   ErrorResponse,
   GetShopCartParams,
   HealthStatus,
   ListShopProductsParams,
+  RedeemRewardInput,
+  RedeemRewardResult,
   ShopCart,
   ShopCartAddInput,
   ShopCartRemoveInput,
@@ -826,5 +829,153 @@ export const useRemoveShopCartLine = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getRemoveShopCartLineMutationOptions(options));
+    }
+
+export const getGetAccountUrl = () => {
+
+
+
+
+  return `/api/account/me`
+}
+
+/**
+ * @summary Rewards program details and, when signed in, the customer's points
+ */
+export const getAccount = async ( options?: Parameters<typeof customFetch>[1]): Promise<AccountStatus> => {
+
+  return customFetch<AccountStatus>(getGetAccountUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAccountQueryKey = () => {
+    return [
+    `/api/account/me`
+    ] as const;
+    }
+
+
+export const getGetAccountQueryOptions = <TData = Awaited<ReturnType<typeof getAccount>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAccount>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccount>>> = ({ signal }) => getAccount({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccount>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAccountQueryResult = NonNullable<Awaited<ReturnType<typeof getAccount>>>
+export type GetAccountQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Rewards program details and, when signed in, the customer's points
+ */
+
+export function useGetAccount<TData = Awaited<ReturnType<typeof getAccount>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAccount>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAccountQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRedeemRewardUrl = () => {
+
+
+
+
+  return `/api/account/rewards/redeem`
+}
+
+/**
+ * @summary Spend points on one free item; adds it to the cart with a one-time code applied
+ */
+export const redeemReward = async (redeemRewardInput: RedeemRewardInput, options?: Parameters<typeof customFetch>[1]): Promise<RedeemRewardResult> => {
+
+  return customFetch<RedeemRewardResult>(getRedeemRewardUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(redeemRewardInput)
+  }
+);}
+
+
+
+
+
+export const getRedeemRewardMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redeemReward>>, TError,{data: BodyType<RedeemRewardInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof redeemReward>>, TError,{data: BodyType<RedeemRewardInput>}, TContext> => {
+
+const mutationKey = ['redeemReward'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof redeemReward>>, {data: BodyType<RedeemRewardInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  redeemReward(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RedeemRewardMutationResult = NonNullable<Awaited<ReturnType<typeof redeemReward>>>
+    export type RedeemRewardMutationBody = BodyType<RedeemRewardInput>
+    export type RedeemRewardMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Spend points on one free item; adds it to the cart with a one-time code applied
+ */
+export const useRedeemReward = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redeemReward>>, TError,{data: BodyType<RedeemRewardInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof redeemReward>>,
+        TError,
+        {data: BodyType<RedeemRewardInput>},
+        TContext
+      > => {
+      return useMutation(getRedeemRewardMutationOptions(options));
     }
 

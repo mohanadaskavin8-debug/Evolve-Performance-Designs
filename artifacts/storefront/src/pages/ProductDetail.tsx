@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useRoute } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShieldCheck, Truck, Undo2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShieldCheck, Star, Truck, Undo2 } from 'lucide-react';
 import { useGetShopProductByHandle, type ShopProductDetail, type ShopVariant } from '@workspace/api-client-react';
 import { ACCENT_STYLES, categorizeProduct, getCategory } from '@/lib/categories';
 import { formatPrice, getProductImage, cn } from '@/lib/utils';
 import { useAddToCart, useBuyNow } from '@/lib/cart';
+import { pointsFor, useAccount } from '@/lib/account';
 import { useImageHue, useImageTint } from '@/lib/tint';
 import { usePageTheme } from '@/lib/pageTheme';
 import { useImageAspect, useImageAspects } from '@/lib/photo';
@@ -56,6 +57,7 @@ function ProductView({ product }: { product: ShopProductDetail }) {
   const [justAdded, setJustAdded] = useState(false);
   const { addToCart, isAdding } = useAddToCart();
   const { buyNow, isBuying } = useBuyNow();
+  const account = useAccount();
   const firstAspect = useImageAspect(images[0]);
 
   const variant = product.variants.find((v) => v.id === variantId);
@@ -170,6 +172,16 @@ function ProductView({ product }: { product: ShopProductDetail }) {
                 <span className="text-lg text-haze line-through">{formatPrice(compareAt)}</span>
               )}
             </div>
+            {account.enabled && price != null && pointsFor(price * quantity, account.program.pointsPerDollar) > 0 && (
+              <Link
+                href="/account"
+                className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-gold/90 hover:text-gold"
+                data-testid="text-earn-points"
+              >
+                <Star className="h-4 w-4" aria-hidden="true" />
+                Earn {pointsFor(price * quantity, account.program.pointsPerDollar)} reward points
+              </Link>
+            )}
 
             {showSizes && (
               <fieldset className="mt-8">

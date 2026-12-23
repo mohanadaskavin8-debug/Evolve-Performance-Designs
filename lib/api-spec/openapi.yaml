@@ -15,6 +15,11 @@ tags:
     description: Health operations
   - name: shop
     description: Shopify-backed products, collections, cart and checkout
+  - name: account
+    description: >-
+      Customer sign-in (Shopify customer accounts) and EP GEAR Rewards points.
+      Sign-in itself is a browser redirect: /api/account/login?returnTo=/account,
+      /api/account/callback (Shopify returns here) and /api/account/logout.
 
 paths:
   /healthz:
@@ -345,6 +350,75 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
 # ── Schemas ────────────────────────────────────────────────────────────────────
+  # ── Account and rewards ──────────────────────────────────────────────────────
+  /account/me:
+    get:
+      operationId: getAccount
+      tags: [account]
+      summary: Rewards program details and, when signed in, the customer's points
+      responses:
+        "200":
+          description: Program details; customer is null when signed out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountStatus"
+        "502":
+          description: Shopify upstream request failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /account/rewards/redeem:
+    post:
+      operationId: redeemReward
+      tags: [account]
+      summary: Spend points on one free item; adds it to the cart with a one-time code applied
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedeemRewardInput"
+      responses:
+        "200":
+          description: The new code and the updated cart (store the returned cart id)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RedeemRewardResult"
+        "400":
+          description: Not enough points, or the item can't be chosen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Points changed at the same moment; try again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Shopify upstream request failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Accounts are not set up on the server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -507,7 +581,7 @@ components:
 
     ShopCartLine:
       type: object
-      required: [id, quantity, merchandiseId, productTitle, productHandle, variantTitle, priceInCents, lineTotalInCents]
+      required: [id, quantity, merchandiseId, productTitle, productHandle, variantTitle, priceInCents, lineTotalInCents, originalLineTotalInCents]
       properties:
         id:
           type: string
@@ -527,12 +601,16 @@ components:
           type: integer
         lineTotalInCents:
           type: integer
+          description: What the customer pays for this line, after discounts
+        originalLineTotalInCents:
+          type: integer
+          description: Line total before discounts (equal to lineTotalInCents when none apply)
         imageUrl:
           type: ["string", "null"]
 
     ShopCart:
       type: object
-      required: [id, checkoutUrl, totalQuantity, subtotalInCents, lines]
+      required: [id, checkoutUrl, totalQuantity, subtotalInCents, lines, discountCodes]
       properties:
         id:
           type: ["string", "null"]
@@ -544,10 +622,141 @@ components:
           type: integer
         subtotalInCents:
           type: integer
+          description: Products after product discounts, before shipping and tax
         lines:
           type: array
           items:
             $ref: "#/components/schemas/ShopCartLine"
+        discountCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShopCartDiscountCode"
+
+    ShopCartDiscountCode:
+      type: object
+      required: [code, applicable]
+      properties:
+        code:
+          type: string
+        applicable:
+          type: boolean
+          description: False when the code doesn't match anything in the cart
+
+    RewardsProgram:
+      type: object
+      required: [pointsPerDollar, freeItemPoints]
+      properties:
+        pointsPerDollar:
+          type: integer
+        freeItemPoints:
+          type: integer
+
+    RewardPoints:
+      type: object
+      required: [earned, pending, spent, available, freeItemPoints, toNextReward]
+      properties:
+        earned:
+          type: integer
+          description: From paid orders, after refunds
+        pending:
+          type: integer
+          description: From orders still waiting for payment
+        spent:
+          type: integer
+        available:
+          type: integer
+        freeItemPoints:
+          type: integer
+        toNextReward:
+          type: integer
+          description: Points still needed for the next free item (0 = one can be claimed)
+
+    OrderPoints:
+      type: object
+      required: [id, name, processedAt, points, status]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: Order number as shown to the customer, e.g. "#1001"
+        processedAt:
+          type: string
+        points:
+          type: integer
+        status:
+          type: string
+          enum: [earned, pending, none]
+
+    RewardCode:
+      type: object
+      required: [code, points, productTitle, variantTitle, valueCents, createdAt]
+      properties:
+        code:
+          type: string
+        points:
+          type: integer
+        productTitle:
+          type: string
+        variantTitle:
+          type: ["string", "null"]
+        valueCents:
+          type: integer
+        createdAt:
+          type: string
+
+    AccountCustomer:
+      type: object
+      required: [firstName, email, points, orders, rewards]
+      properties:
+        firstName:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        points:
+          $ref: "#/components/schemas/RewardPoints"
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderPoints"
+        rewards:
+          type: array
+          items:
+            $ref: "#/components/schemas/RewardCode"
+
+    AccountStatus:
+      type: object
+      required: [enabled, program, customer]
+      properties:
+        enabled:
+          type: boolean
+          description: False until sign-in is set up on the server (then the site hides account features)
+        program:
+          $ref: "#/components/schemas/RewardsProgram"
+        customer:
+          oneOf:
+            - $ref: "#/components/schemas/AccountCustomer"
+            - type: "null"
+
+    RedeemRewardInput:
+      type: object
+      required: [variantId]
+      properties:
+        variantId:
+          type: string
+          description: Variant GID of the free item
+        cartId:
+          type: ["string", "null"]
+          description: The shopper's cart; omit to start a new one
+
+    RedeemRewardResult:
+      type: object
+      required: [reward, cart]
+      properties:
+        reward:
+          $ref: "#/components/schemas/RewardCode"
+        cart:
+          $ref: "#/components/schemas/ShopCart"
 
     ShopCartAddInput:
       type: object

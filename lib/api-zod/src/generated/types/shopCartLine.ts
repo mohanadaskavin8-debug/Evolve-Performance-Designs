@@ -16,7 +16,10 @@ export interface ShopCartLine {
   productHandle: string;
   variantTitle: string;
   priceInCents: number;
+  /** What the customer pays for this line, after discounts */
   lineTotalInCents: number;
+  /** Line total before discounts (equal to lineTotalInCents when none apply) */
+  originalLineTotalInCents: number;
   /** @nullable */
   imageUrl?: string | null;
 }

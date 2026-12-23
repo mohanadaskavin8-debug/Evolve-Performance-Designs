@@ -131,17 +131,18 @@ const PRODUCT_CARD_FRAGMENT = /* GraphQL */ `
   }
 `;
 
-const CART_FRAGMENT = /* GraphQL */ `
+export const CART_FRAGMENT = /* GraphQL */ `
   fragment CartFields on Cart {
     id
     checkoutUrl
     totalQuantity
     cost { subtotalAmount { amount } }
+    discountCodes { code applicable }
     lines(first: 100) {
       nodes {
         id
         quantity
-        cost { totalAmount { amount } }
+        cost { totalAmount { amount } subtotalAmount { amount } }
         merchandise {
           ... on ProductVariant {
             id
@@ -163,7 +164,7 @@ const CART_FRAGMENT = /* GraphQL */ `
 type GqlCartLine = {
   id: string;
   quantity: number;
-  cost: { totalAmount: GqlMoney };
+  cost: { totalAmount: GqlMoney; subtotalAmount: GqlMoney };
   merchandise: {
     id: string;
     title: string;
@@ -173,11 +174,12 @@ type GqlCartLine = {
   };
 };
 
-type GqlCart = {
+export type GqlCart = {
   id: string;
   checkoutUrl: string;
   totalQuantity: number;
   cost: { subtotalAmount: GqlMoney };
+  discountCodes: { code: string; applicable: boolean }[];
   lines: { nodes: GqlCartLine[] };
 };
 
@@ -187,6 +189,7 @@ const EMPTY_CART = {
   totalQuantity: 0,
   subtotalInCents: 0,
   lines: [] as ReturnType<typeof mapCartLine>[],
+  discountCodes: [] as { code: string; applicable: boolean }[],
 };
 
 function mapCartLine(line: GqlCartLine) {
@@ -200,11 +203,12 @@ function mapCartLine(line: GqlCartLine) {
     variantTitle: merch.title,
     priceInCents: toCents(merch.price.amount),
     lineTotalInCents: toCents(line.cost.totalAmount.amount),
+    originalLineTotalInCents: toCents(line.cost.subtotalAmount.amount),
     imageUrl: merch.image?.url ?? merch.product.featuredImage?.url ?? null,
   };
 }
 
-function mapCart(cart: GqlCart | null | undefined) {
+export function mapCart(cart: GqlCart | null | undefined) {
   if (!cart) return EMPTY_CART;
   return {
     id: cart.id,
@@ -212,6 +216,7 @@ function mapCart(cart: GqlCart | null | undefined) {
     totalQuantity: cart.totalQuantity,
     subtotalInCents: toCents(cart.cost.subtotalAmount.amount),
     lines: cart.lines.nodes.map(mapCartLine),
+    discountCodes: (cart.discountCodes ?? []).map((d) => ({ code: d.code, applicable: d.applicable })),
   };
 }
 

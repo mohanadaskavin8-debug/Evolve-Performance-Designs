@@ -180,7 +180,7 @@ export const GetShopCartResponse = zod.object({
   "id": zod.string().nullable().describe('Cart GID — null when the cart does not exist or expired'),
   "checkoutUrl": zod.string().nullable().describe('Shopify hosted checkout URL for this cart'),
   "totalQuantity": zod.number().int(),
-  "subtotalInCents": zod.number().int(),
+  "subtotalInCents": zod.number().int().describe('Products after product discounts, before shipping and tax'),
   "lines": zod.array(zod.object({
   "id": zod.string().describe('Cart line GID'),
   "quantity": zod.number().int(),
@@ -189,8 +189,13 @@ export const GetShopCartResponse = zod.object({
   "productHandle": zod.string(),
   "variantTitle": zod.string(),
   "priceInCents": zod.number().int(),
-  "lineTotalInCents": zod.number().int(),
+  "lineTotalInCents": zod.number().int().describe('What the customer pays for this line, after discounts'),
+  "originalLineTotalInCents": zod.number().int().describe('Line total before discounts (equal to lineTotalInCents when none apply)'),
   "imageUrl": zod.string().nullish()
+})),
+  "discountCodes": zod.array(zod.object({
+  "code": zod.string(),
+  "applicable": zod.boolean().describe('False when the code doesn\'t match anything in the cart')
 }))
 })
 
@@ -208,7 +213,7 @@ export const AddShopCartLinesResponse = zod.object({
   "id": zod.string().nullable().describe('Cart GID — null when the cart does not exist or expired'),
   "checkoutUrl": zod.string().nullable().describe('Shopify hosted checkout URL for this cart'),
   "totalQuantity": zod.number().int(),
-  "subtotalInCents": zod.number().int(),
+  "subtotalInCents": zod.number().int().describe('Products after product discounts, before shipping and tax'),
   "lines": zod.array(zod.object({
   "id": zod.string().describe('Cart line GID'),
   "quantity": zod.number().int(),
@@ -217,8 +222,13 @@ export const AddShopCartLinesResponse = zod.object({
   "productHandle": zod.string(),
   "variantTitle": zod.string(),
   "priceInCents": zod.number().int(),
-  "lineTotalInCents": zod.number().int(),
+  "lineTotalInCents": zod.number().int().describe('What the customer pays for this line, after discounts'),
+  "originalLineTotalInCents": zod.number().int().describe('Line total before discounts (equal to lineTotalInCents when none apply)'),
   "imageUrl": zod.string().nullish()
+})),
+  "discountCodes": zod.array(zod.object({
+  "code": zod.string(),
+  "applicable": zod.boolean().describe('False when the code doesn\'t match anything in the cart')
 }))
 })
 
@@ -236,7 +246,7 @@ export const UpdateShopCartLineResponse = zod.object({
   "id": zod.string().nullable().describe('Cart GID — null when the cart does not exist or expired'),
   "checkoutUrl": zod.string().nullable().describe('Shopify hosted checkout URL for this cart'),
   "totalQuantity": zod.number().int(),
-  "subtotalInCents": zod.number().int(),
+  "subtotalInCents": zod.number().int().describe('Products after product discounts, before shipping and tax'),
   "lines": zod.array(zod.object({
   "id": zod.string().describe('Cart line GID'),
   "quantity": zod.number().int(),
@@ -245,8 +255,13 @@ export const UpdateShopCartLineResponse = zod.object({
   "productHandle": zod.string(),
   "variantTitle": zod.string(),
   "priceInCents": zod.number().int(),
-  "lineTotalInCents": zod.number().int(),
+  "lineTotalInCents": zod.number().int().describe('What the customer pays for this line, after discounts'),
+  "originalLineTotalInCents": zod.number().int().describe('Line total before discounts (equal to lineTotalInCents when none apply)'),
   "imageUrl": zod.string().nullish()
+})),
+  "discountCodes": zod.array(zod.object({
+  "code": zod.string(),
+  "applicable": zod.boolean().describe('False when the code doesn\'t match anything in the cart')
 }))
 })
 
@@ -263,7 +278,7 @@ export const RemoveShopCartLineResponse = zod.object({
   "id": zod.string().nullable().describe('Cart GID — null when the cart does not exist or expired'),
   "checkoutUrl": zod.string().nullable().describe('Shopify hosted checkout URL for this cart'),
   "totalQuantity": zod.number().int(),
-  "subtotalInCents": zod.number().int(),
+  "subtotalInCents": zod.number().int().describe('Products after product discounts, before shipping and tax'),
   "lines": zod.array(zod.object({
   "id": zod.string().describe('Cart line GID'),
   "quantity": zod.number().int(),
@@ -272,9 +287,95 @@ export const RemoveShopCartLineResponse = zod.object({
   "productHandle": zod.string(),
   "variantTitle": zod.string(),
   "priceInCents": zod.number().int(),
-  "lineTotalInCents": zod.number().int(),
+  "lineTotalInCents": zod.number().int().describe('What the customer pays for this line, after discounts'),
+  "originalLineTotalInCents": zod.number().int().describe('Line total before discounts (equal to lineTotalInCents when none apply)'),
   "imageUrl": zod.string().nullish()
+})),
+  "discountCodes": zod.array(zod.object({
+  "code": zod.string(),
+  "applicable": zod.boolean().describe('False when the code doesn\'t match anything in the cart')
 }))
+})
+
+
+/**
+ * @summary Rewards program details and, when signed in, the customer's points
+ */
+export const GetAccountResponse = zod.object({
+  "enabled": zod.boolean().describe('False until sign-in is set up on the server (then the site hides account features)'),
+  "program": zod.object({
+  "pointsPerDollar": zod.number().int(),
+  "freeItemPoints": zod.number().int()
+}),
+  "customer": zod.union([zod.object({
+  "firstName": zod.string().nullable(),
+  "email": zod.string().nullable(),
+  "points": zod.object({
+  "earned": zod.number().int().describe('From paid orders, after refunds'),
+  "pending": zod.number().int().describe('From orders still waiting for payment'),
+  "spent": zod.number().int(),
+  "available": zod.number().int(),
+  "freeItemPoints": zod.number().int(),
+  "toNextReward": zod.number().int().describe('Points still needed for the next free item (0 = one can be claimed)')
+}),
+  "orders": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string().describe('Order number as shown to the customer, e.g. \"#1001\"'),
+  "processedAt": zod.string(),
+  "points": zod.number().int(),
+  "status": zod.enum(['earned', 'pending', 'none'])
+})),
+  "rewards": zod.array(zod.object({
+  "code": zod.string(),
+  "points": zod.number().int(),
+  "productTitle": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "valueCents": zod.number().int(),
+  "createdAt": zod.string()
+}))
+}),zod.null()])
+})
+
+
+/**
+ * @summary Spend points on one free item; adds it to the cart with a one-time code applied
+ */
+export const RedeemRewardBody = zod.object({
+  "variantId": zod.string().describe('Variant GID of the free item'),
+  "cartId": zod.string().nullish().describe('The shopper\'s cart; omit to start a new one')
+})
+
+export const RedeemRewardResponse = zod.object({
+  "reward": zod.object({
+  "code": zod.string(),
+  "points": zod.number().int(),
+  "productTitle": zod.string(),
+  "variantTitle": zod.string().nullable(),
+  "valueCents": zod.number().int(),
+  "createdAt": zod.string()
+}),
+  "cart": zod.object({
+  "id": zod.string().nullable().describe('Cart GID — null when the cart does not exist or expired'),
+  "checkoutUrl": zod.string().nullable().describe('Shopify hosted checkout URL for this cart'),
+  "totalQuantity": zod.number().int(),
+  "subtotalInCents": zod.number().int().describe('Products after product discounts, before shipping and tax'),
+  "lines": zod.array(zod.object({
+  "id": zod.string().describe('Cart line GID'),
+  "quantity": zod.number().int(),
+  "merchandiseId": zod.string().describe('Variant GID'),
+  "productTitle": zod.string(),
+  "productHandle": zod.string(),
+  "variantTitle": zod.string(),
+  "priceInCents": zod.number().int(),
+  "lineTotalInCents": zod.number().int().describe('What the customer pays for this line, after discounts'),
+  "originalLineTotalInCents": zod.number().int().describe('Line total before discounts (equal to lineTotalInCents when none apply)'),
+  "imageUrl": zod.string().nullish()
+})),
+  "discountCodes": zod.array(zod.object({
+  "code": zod.string(),
+  "applicable": zod.boolean().describe('False when the code doesn\'t match anything in the cart')
+}))
+})
 })
 
 

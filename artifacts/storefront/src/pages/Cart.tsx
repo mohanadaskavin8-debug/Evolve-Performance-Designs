@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Lock, Minus, Plus, Trash2, Truck } from 'lucide-react';
+import { ArrowRight, Gift, Lock, Minus, Plus, Star, Trash2, Truck } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useUpdateShopCartLine,
@@ -14,6 +14,7 @@ import {
 } from '@workspace/api-client-react';
 import { formatPrice, getProductImage, storeCartId } from '@/lib/utils';
 import { useCart, errorMessage } from '@/lib/cart';
+import { pointsFor, useAccount } from '@/lib/account';
 import { moneyShort } from '@/lib/shop';
 import { CATEGORIES } from '@/lib/categories';
 import { SITE } from '@/content/site';
@@ -71,6 +72,10 @@ function FilledCart({ cart, cartId }: { cart: ShopCart; cartId: string }) {
   const removeLine = useRemoveShopCartLine();
   const [busyLine, setBusyLine] = useState<string | null>(null);
   const [checkingOut, setCheckingOut] = useState(false);
+  const account = useAccount();
+  const itemsTotal = cart.lines.reduce((sum, l) => sum + l.originalLineTotalInCents, 0);
+  const savings = Math.max(0, itemsTotal - cart.subtotalInCents);
+  const earns = pointsFor(cart.subtotalInCents, account.program.pointsPerDollar);
 
   // Coming back from Shopify's checkout with the browser's Back button can
   // restore this page as it was — don't leave the button spinning.
@@ -146,6 +151,20 @@ function FilledCart({ cart, cartId }: { cart: ShopCart; cartId: string }) {
         <div className="rounded-3xl bg-plum p-6 ring-1 ring-paper/10 md:p-8 lg:sticky lg:top-28">
           <h2 className="font-display text-2xl">Summary</h2>
           <dl className="mt-6 space-y-3 text-haze">
+            {savings > 0 && (
+              <>
+                <div className="flex justify-between gap-4">
+                  <dt>Items</dt>
+                  <dd className="text-paper">{formatPrice(itemsTotal)}</dd>
+                </div>
+                <div className="flex justify-between gap-4 text-gold">
+                  <dt className="flex items-center gap-2">
+                    <Gift className="h-4 w-4" aria-hidden="true" /> Rewards
+                  </dt>
+                  <dd className="font-bold">−{formatPrice(savings)}</dd>
+                </div>
+              </>
+            )}
             <div className="flex justify-between gap-4">
               <dt>Subtotal</dt>
               <dd className="font-bold text-paper">{formatPrice(cart.subtotalInCents)}</dd>
@@ -159,6 +178,31 @@ function FilledCart({ cart, cartId }: { cart: ShopCart; cartId: string }) {
             <span className="font-bold">Total so far</span>
             <span className="font-display text-3xl text-gold">{formatPrice(cart.subtotalInCents)}</span>
           </div>
+          {cart.discountCodes.length > 0 && (
+            <ul className="mt-4 flex flex-col gap-2 text-sm" aria-label="Codes applied">
+              {cart.discountCodes.map((d) => (
+                <li
+                  key={d.code}
+                  className={`rounded-2xl px-4 py-2 ring-1 ${d.applicable ? 'bg-gold/10 text-gold ring-gold/30' : 'bg-paper/5 text-haze ring-paper/10'}`}
+                >
+                  Code <span className="font-bold">{d.code}</span>{' '}
+                  {d.applicable ? 'applied' : "doesn't match anything in your cart yet"}
+                </li>
+              ))}
+            </ul>
+          )}
+          {account.enabled && earns > 0 && (
+            <Link
+              href="/account"
+              className="mt-4 flex items-center gap-2 text-sm font-bold text-gold/90 hover:text-gold"
+              data-testid="text-cart-points"
+            >
+              <Star className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {account.customer
+                ? `This order earns ${earns} reward points`
+                : `Earns ${earns} reward points. Sign in to collect them`}
+            </Link>
+          )}
           <button
             type="button"
             onClick={checkout}
@@ -201,6 +245,7 @@ function CartLine({
   const photo = line.imageUrl || getProductImage(line.productHandle);
   // The thumbnail takes the photo's own shape, so the photo fills it exactly.
   const photoAspect = useImageAspect(photo);
+  const discounted = line.originalLineTotalInCents > line.lineTotalInCents;
   return (
     <div
       className={`flex gap-4 rounded-3xl bg-plum/70 p-3 ring-1 ring-paper/10 transition-opacity md:gap-6 md:p-4 ${busy ? 'opacity-60' : ''}`}
@@ -228,6 +273,12 @@ function CartLine({
               {size && <>Size {size} · </>}
               {formatPrice(line.priceInCents)} each
             </p>
+            {discounted && (
+              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-bold text-gold">
+                <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                {line.lineTotalInCents === 0 ? 'Free with points' : 'Reward applied'}
+              </p>
+            )}
           </div>
           {/* Phones: remove sits next to the name so the row fits the screen */}
           <RemoveButton title={line.productTitle} busy={busy} onRemove={onRemove} className="-mr-1 -mt-1 sm:hidden" />
@@ -260,7 +311,12 @@ function CartLine({
               <Plus className="h-4 w-4" />
             </button>
           </div>
-          <span className="text-right font-bold text-gold sm:min-w-[5.5rem]">{formatPrice(line.lineTotalInCents)}</span>
+          <span className="flex flex-col items-end text-right font-bold text-gold sm:min-w-[5.5rem]">
+            {discounted && (
+              <s className="text-sm font-normal text-haze">{formatPrice(line.originalLineTotalInCents)}</s>
+            )}
+            {discounted && line.lineTotalInCents === 0 ? 'Free' : formatPrice(line.lineTotalInCents)}
+          </span>
           <RemoveButton title={line.productTitle} busy={busy} onRemove={onRemove} className="hidden sm:grid" />
         </div>
       </div>

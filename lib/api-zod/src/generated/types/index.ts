@@ -6,12 +6,22 @@
  * OpenAPI spec version: 0.2.0
  */
 
+export * from './accountCustomer';
+export * from './accountStatus';
 export * from './errorResponse';
 export * from './getShopCartParams';
 export * from './healthStatus';
 export * from './listShopProductsParams';
+export * from './orderPoints';
+export * from './orderPointsStatus';
+export * from './redeemRewardInput';
+export * from './redeemRewardResult';
+export * from './rewardCode';
+export * from './rewardPoints';
+export * from './rewardsProgram';
 export * from './shopCart';
 export * from './shopCartAddInput';
+export * from './shopCartDiscountCode';
 export * from './shopCartLine';
 export * from './shopCartRemoveInput';
 export * from './shopCartUpdateInput';

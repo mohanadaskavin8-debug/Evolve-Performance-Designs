@@ -122,9 +122,18 @@ export interface ShopCartLine {
   productHandle: string;
   variantTitle: string;
   priceInCents: number;
+  /** What the customer pays for this line, after discounts */
   lineTotalInCents: number;
+  /** Line total before discounts (equal to lineTotalInCents when none apply) */
+  originalLineTotalInCents: number;
   /** @nullable */
   imageUrl?: string | null;
+}
+
+export interface ShopCartDiscountCode {
+  code: string;
+  /** False when the code doesn't match anything in the cart */
+  applicable: boolean;
 }
 
 export interface ShopCart {
@@ -139,8 +148,87 @@ export interface ShopCart {
      */
   checkoutUrl: string | null;
   totalQuantity: number;
+  /** Products after product discounts, before shipping and tax */
   subtotalInCents: number;
   lines: ShopCartLine[];
+  discountCodes: ShopCartDiscountCode[];
+}
+
+export interface RewardsProgram {
+  pointsPerDollar: number;
+  freeItemPoints: number;
+}
+
+export interface RewardPoints {
+  /** From paid orders, after refunds */
+  earned: number;
+  /** From orders still waiting for payment */
+  pending: number;
+  spent: number;
+  available: number;
+  freeItemPoints: number;
+  /** Points still needed for the next free item (0 = one can be claimed) */
+  toNextReward: number;
+}
+
+export type OrderPointsStatus = typeof OrderPointsStatus[keyof typeof OrderPointsStatus];
+
+
+export const OrderPointsStatus = {
+  earned: 'earned',
+  pending: 'pending',
+  none: 'none',
+} as const;
+
+export interface OrderPoints {
+  id: string;
+  /** Order number as shown to the customer, e.g. "#1001" */
+  name: string;
+  processedAt: string;
+  points: number;
+  status: OrderPointsStatus;
+}
+
+export interface RewardCode {
+  code: string;
+  points: number;
+  productTitle: string;
+  /** @nullable */
+  variantTitle: string | null;
+  valueCents: number;
+  createdAt: string;
+}
+
+export interface AccountCustomer {
+  /** @nullable */
+  firstName: string | null;
+  /** @nullable */
+  email: string | null;
+  points: RewardPoints;
+  orders: OrderPoints[];
+  rewards: RewardCode[];
+}
+
+export interface AccountStatus {
+  /** False until sign-in is set up on the server (then the site hides account features) */
+  enabled: boolean;
+  program: RewardsProgram;
+  customer: AccountCustomer | null;
+}
+
+export interface RedeemRewardInput {
+  /** Variant GID of the free item */
+  variantId: string;
+  /**
+     * The shopper's cart; omit to start a new one
+     * @nullable
+     */
+  cartId?: string | null;
+}
+
+export interface RedeemRewardResult {
+  reward: RewardCode;
+  cart: ShopCart;
 }
 
 export interface ShopCartAddInput {

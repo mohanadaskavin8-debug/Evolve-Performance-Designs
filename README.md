@@ -14,6 +14,11 @@ E-commerce storefront for **EP GEAR**: lifting straps, wrist wraps and elbow str
 - Required environment variables (Vercel → Project → Settings → Environment Variables):
   - `SHOPIFY_STORE_DOMAIN` = `ep-23446707.myshopify.com`
   - `SHOPIFY_STOREFRONT_ACCESS_TOKEN` = the Storefront API token from the store's headless/custom app
+- Rewards and sign-in also need these (until they are set, the site simply hides sign-in and points). See "Rewards setup" below.
+  - `SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID` = Client ID from the Headless channel's Customer Account API settings
+  - `SESSION_SECRET` = any random text of 32+ characters (a password generator is fine); it locks the sign-in cookie
+  - `SHOPIFY_ADMIN_CLIENT_ID` and `SHOPIFY_ADMIN_CLIENT_SECRET` = the "EP GEAR Rewards" app from Shopify's Dev Dashboard
+  - Optional: `SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_SECRET` (only if the Customer Account API client type is set to Confidential), `SHOPIFY_ADMIN_ACCESS_TOKEN` (an older permanent `shpat_` token, instead of the Dev Dashboard ID and secret), `PUBLIC_SITE_URL` (forces the site address used for sign-in; normally worked out automatically)
 - A type error stops the build, so the previous version stays live until it is fixed.
 
 ### One-time Vercel setup
@@ -22,6 +27,24 @@ E-commerce storefront for **EP GEAR**: lifting straps, wrist wraps and elbow str
 2. Leave **Framework Preset** on "Other" and don't override the build/install commands — `vercel.json` sets them.
 3. Add the two environment variables above (all environments), then **Deploy**.
 4. Optional: **Settings → Domains** to attach the store's own domain, then update the domain's DNS as Vercel instructs.
+
+### Rewards setup (one time, after the site is live)
+
+EP GEAR Rewards: $1 spent = 1 point, 250 points = one free item. Shoppers sign in with Shopify's customer accounts (a 6-digit code by email, no password).
+
+1. **Customer accounts.** Shopify Admin → **Settings → Customer accounts** → choose the new **Customer accounts** (not legacy) → Save. The "Show sign-in links" switch only affects Shopify's own theme and checkout; our site has its own Sign in link.
+2. **Sign-in app.** Shopify Admin → **Sales channels → Headless** → the storefront → **Customer Account API settings**:
+   - Client type: **Public**
+   - Callback URI: `https://<site address>/api/account/callback`
+   - JavaScript origin: `https://<site address>`
+   - Logout URI: `https://<site address>/account`
+   - Copy the **Client ID** into Vercel as `SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID`.
+   - Every address people sign in on needs its own three entries (for example both the `vercel.app` address and the store's own domain). Shopify needs https, so sign-in can't be tried on `localhost`.
+3. **Rewards app** (saves points and makes the free-item codes). Shopify Admin → **Settings → Apps → Develop apps / Dev Dashboard** → **Create app**, name it "EP GEAR Rewards":
+   - In the app version, set access scopes `read_customers`, `write_customers`, `write_discounts`, then release the version.
+   - **Settings → Access requests → Protected customer data**: request access to customer **name** and **email** (Shopify refuses customer requests without it).
+   - Install the app on the store, then copy its **Client ID** and **Client secret** into Vercel as `SHOPIFY_ADMIN_CLIENT_ID` and `SHOPIFY_ADMIN_CLIENT_SECRET`.
+4. In Vercel add `SESSION_SECRET` too, then **Redeploy**. Sign in on the live site and open **Rewards** to check.
 
 ## Run & develop
 
@@ -42,17 +65,21 @@ E-commerce storefront for **EP GEAR**: lifting straps, wrist wraps and elbow str
 - API: Express 5 (runs as a Vercel serverless function in production)
 - Commerce: Shopify Storefront API (GraphQL, version pinned in `shopifyStorefrontClient.ts`)
 - API codegen: Orval from `lib/api-spec/openapi.yaml` → `lib/api-client-react` hooks + `lib/api-zod`
-- No database, no email service, no user accounts
+- No database, no email service. Shopper accounts are Shopify's own customer accounts (Customer Account API); points live on the Shopify customer record
 
 ## Where things live
 
-- `artifacts/storefront` — customer storefront: home ("Szn 1.0" hero with two floating boxes, one slow scrolling row of every design, perks, "Pick your gear" panels for the three categories, newest designs) → `/category/:slug` lists that category's designs → `/products/:handle` product detail; plus all designs (`/products?type=`), collections, cart, support and content pages
+- `artifacts/storefront` — customer storefront: home ("Szn 1.0" hero with two floating boxes, one slow scrolling row of every design, perks, "Pick your gear" panels for the three categories, newest designs) → `/category/:slug` lists that category's designs → `/products/:handle` product detail; plus all designs (`/products?type=`), collections, cart, rewards/account (`/account`, also `/rewards`), support and content pages
+- `artifacts/storefront/src/pages/Account.tsx` and `src/lib/account.ts` — EP GEAR Rewards page (sign in, points, free-item picker, order points, claimed codes) and the hooks behind it
 - `artifacts/storefront/src/index.css` — Neon night colours, fonts, buttons and animations (one place to restyle)
 - `artifacts/storefront/src/content/site.ts` — business name, announcement bar text, support email, free-shipping amount for the cart bar, and which products the home page shows (by handle)
 - `artifacts/storefront/src/content/pages.ts` — FAQ, shipping/returns/privacy/terms, about, story (served at `/pages/:key`)
-- `artifacts/api-server` — Express API (`/api`): `/healthz` and `/shop/*` (Shopify proxy)
+- `artifacts/api-server` — Express API (`/api`): `/healthz`, `/shop/*` (Shopify proxy) and `/account/*` (sign-in and rewards)
+- `artifacts/api-server/src/routes/account.ts` — sign-in (`/account/login`, `/callback`, `/logout`), points (`/account/me`) and claiming a free item (`/account/rewards/redeem`); tests in `account.test.ts`
+- `artifacts/api-server/src/lib/rewards.ts` — the points rules (1 point per $1, 250 for a free item) in one place, with tests
+- `artifacts/api-server/src/lib/customerAccount.ts` (shopper sign-in and orders), `shopifyAdmin.ts` (saved points, free-item codes) and `session.ts` (encrypted sign-in cookie)
 - `artifacts/api-server/src/vercel.ts` — Vercel function entry point; `src/index.ts` is the local dev server
-- `artifacts/api-server/src/lib/shopifyStorefrontClient.ts` — the ONLY module that talks to Shopify; env-based config, fails loudly (503) when unconfigured
+- `artifacts/api-server/src/lib/shopifyStorefrontClient.ts` — the only module that talks to Shopify's Storefront API; env-based config, fails loudly (503) when unconfigured
 - `artifacts/api-server/src/routes/shop.ts` — products/collections/cart endpoints; converts money to integer cents; cart mutations are RPC-style POSTs
 - `scripts/vercel-build.mjs` — production build for Vercel
 - `scripts/build-claude-preview.mjs`, `artifacts/storefront/src/preview/` and `src/lib/preview.ts` — the Claude preview copy (only built when `VITE_CLAUDE_PREVIEW=1`; none of it ships on the real site)
@@ -66,6 +93,12 @@ E-commerce storefront for **EP GEAR**: lifting straps, wrist wraps and elbow str
 - **Money is integer cents** end-to-end in the API (`priceInCents` etc.), converted server-side from Shopify's decimal amounts.
 - **Product lists include sizes and a second photo**: every `ShopProduct` from `/shop/products` carries `variants` (first 20) and `secondaryImageUrl`, so cards can quick-add a size and swap photos on hover without a second request. It also carries `imageAspectRatio` and `secondaryImageAspectRatio` (width ÷ height) so frames can choose the photo that fits.
 - **Featured products** = Shopify tag `featured` (fallback: 4 newest). **Theme** = first non-"featured" tag.
+- **Rewards without a database**:
+  - Sign-in is Shopify's Customer Account API (OAuth with PKCE, public client). Tokens live in an encrypted HttpOnly cookie (`ep_session`, AES-GCM with `SESSION_SECRET`); the browser never sees them.
+  - Points = whole dollars of each paid order's subtotal (after discounts, before shipping and tax) minus refunds; cancelled orders earn nothing, unpaid ones show as "on the way".
+  - Each order's points, the points spent and the claimed codes are saved in the customer's JSON metafield `ep_rewards.ledger` (Admin API), so orders keep counting even if Shopify stops listing old orders.
+  - Claiming a free item reserves the points first with a compare-and-set save (`compareDigest`), so the same points can't pay twice. It then creates a single-use code worth exactly that item (fixed amount off that variant, usage limit 1), adds the item to the cart and applies the code. If the code can't be made, the points are given back.
+  - Orders count for whoever's email they were placed with, so guest orders count once the shopper signs in with the same email.
 
 ## Product
 
@@ -74,7 +107,8 @@ E-commerce storefront for **EP GEAR**: lifting straps, wrist wraps and elbow str
 - Motion: letter-by-letter rising headings, a hero with two "cinematic" floating boxes (one elbow strap, one wrist wrap; they fly in out of a blur, bob gently out of step, glow in their photo's colour, catch a sweep of light and follow the mouse; picks in `site.ts`, each opens its category), one slow scrolling row mixing all three kinds of gear (pauses on hover; the owner found three rows too busy), cards that lift and glow in a colour sampled from their own photo (`src/lib/tint.ts`), and a quick "Add to cart" size picker that slides up on card hover (desktop only; phones tap through to the product page). All motion is switched off for reduced-motion users.
 - Every photo box takes its photo's exact shape, so photos fill their boxes with nothing cut off and no empty bands. Every product has a tall 4:5 "rolled up" main photo and a wide 16:9 "laid flat" second photo. Shapes come from the API (`imageAspectRatio`/`secondaryImageAspectRatio`; `photoAspect` in `src/lib/shop.ts`) or are measured in the browser (`useImageAspect` in `src/lib/photo.ts`, for gallery and cart photos). `photoFor` picks the photo that suits a spot: hero boxes, the scrolling row and product cards use the tall shot; the three "Pick your gear" panels use the wide one. The product gallery frame changes shape with each photo; product cards only swap to the second photo on hover when it has the same shape, otherwise they zoom in a little. `ProductPhoto.tsx` still falls back to `object-contain` over a blurred copy when a shape is unknown. Images are requested at a smaller size from Shopify's CDN (`?width=`).
 - Product page: the whole page background takes on the colour of the product's photo and glides to the next colour when you open another design (`usePageTheme` in `src/lib/pageTheme.ts`, drawn by `PageThemeLayer` in `AppShell.tsx`); photo gallery (swipe on phones), size pills, quantity, **Add to cart**, **Buy now**, shipping/returns details, more designs from the same category, and on phones a sticky bar with both buttons once the main ones have scrolled away. **Buy now** (`useBuyNow` in `src/lib/cart.tsx`) puts just that item in a separate new Shopify cart and goes straight to Shopify checkout; the shopper's own cart is left untouched.
-- Cart: free-shipping progress bar (amount from `site.ts`, keep it in line with Shopify's shipping settings), quantity and remove per item, then **Checkout** hands off to Shopify.
+- Cart: free-shipping progress bar (amount from `site.ts`, keep it in line with Shopify's shipping settings), quantity and remove per item, then **Checkout** hands off to Shopify. Free items show struck-through prices, the applied code, and a "Rewards" line in the summary; it also says how many points the order earns.
+- Rewards (EP GEAR Rewards): $1 = 1 point, 250 points = any one design free. The header shows **Sign in** (or the points balance once signed in), product pages say "Earn N reward points", and `/account` shows points, a progress bar, the free-item picker, points per order and claimed codes. All of it stays hidden until the rewards environment variables are set. The Claude preview has a pretend account ("Alex") instead.
 - Returns are all sales final except damaged, defective, incorrect items and non-excludable legal rights; that copy is in `src/content/pages.ts`.
 - Three categories: Lifting straps (aqua), Wrist wraps (pink) and Elbow straps (gold, `/category/elbow-straps`). Product categorization reads Shopify **Product type** first, then Shopify's taxonomy **Category** field. `Elbow Supports` maps to Elbow straps, `Weight Lifting Wrist Wraps` to Wrist wraps and `Weight Lifting Straps` to Lifting straps. Untyped products fall back to name matching and then Wrist Wraps. Logic lives in `artifacts/storefront/src/lib/categories.ts`.
 - Storefront plays a ~2.5s cinematic logo intro on every full page load (`src/components/SiteIntro.tsx`); append `?intro=0` to skip it — tests and screenshots should do this. It auto-skips for users with reduced-motion enabled.
@@ -93,3 +127,6 @@ E-commerce storefront for **EP GEAR**: lifting straps, wrist wraps and elbow str
 - Don't query `quantityAvailable`: it needs an extra token scope and fails the whole query without it; `availableForSale` is enough.
 - Shopify keeps a product's original handle when its title is renamed, so handles can be misleading (e.g. strap "Akira Nights" has handle `night-ops`, wrist wrap "VC Drift" is `soccer`, "Vulcan's Grip" is `elemental-force-copy`). Several names are used twice: "Kill Cam" (`rio-brazilia` strap, `tokyo-drift` wrap), "Rio de Janeiro" (`warfare` strap, `lightning-fury` wrap) and "Hercules" (`blaze-in-strength` wrap, `hercules` elbow strap). Many elbow straps were made by copying other products, so their handles name a different design (e.g. Komodo Dragon is `creed-copy`, Royal Pegasus is `crimson-reaper-copy`). The home page picks in `site.ts` are handles, and sold-out products are skipped automatically.
 - Vercel routes `/api/*` to the function as `/api?__ep_path=<sub-path>`; `src/vercel.ts` restores the real URL before Express sees it (covered by `src/vercel.test.ts`).
+- Customer Account API calls must carry `Origin: https://<site address>` (a registered JavaScript origin) and a `User-Agent`, and send the access token without "Bearer". Its sign-in and GraphQL addresses are on `shopify.com` (from the store's `/.well-known/` files), not the `myshopify.com` domain.
+- New Admin apps (Dev Dashboard) get 24-hour tokens via the client credentials grant; `shopifyAdmin.ts` fetches and caches them. They also need Shopify's protected customer data access, or customer queries come back "access denied".
+- Changing the points rules: edit `REWARDS` in `api-server/src/lib/rewards.ts` (the site reads the numbers from `/api/account/me`) and the wording in `storefront/src/pages/Account.tsx`.

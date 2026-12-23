@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, ShoppingBag, X } from 'lucide-react';
+import { Menu, ShoppingBag, UserRound, X } from 'lucide-react';
 import { SITE } from '@/content/site';
 import { useCart } from '@/lib/cart';
+import { useAccount } from '@/lib/account';
 import { cn } from '@/lib/utils';
 import { usePageHue } from '@/lib/pageTheme';
 
@@ -64,6 +65,7 @@ function Header() {
   const [location] = useLocation();
   const { data: cart } = useCart();
   const count = cart?.totalQuantity ?? 0;
+  const account = useAccount();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -122,7 +124,8 @@ function Header() {
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 md:gap-2">
+            {account.enabled && <AccountLink points={account.customer?.points.available ?? null} />}
             <Link
               href="/cart"
               className="flex items-center gap-2 rounded-full py-2 pl-3 pr-2 font-bold transition-colors hover:bg-paper/10"
@@ -166,7 +169,13 @@ function Header() {
             className="fixed inset-0 z-30 overflow-y-auto bg-night/95 px-5 pb-10 pt-[120px] backdrop-blur-xl lg:hidden"
           >
             <ul className="flex flex-col gap-2">
-              {[...NAV, { href: '/cart', label: 'Cart' }].map((item, i) => (
+              {[
+                ...NAV,
+                ...(account.enabled
+                  ? [{ href: '/account', label: account.customer ? 'Your rewards' : 'Rewards' }]
+                  : []),
+                { href: '/cart', label: 'Cart' },
+              ].map((item, i) => (
                 <motion.li
                   key={item.href}
                   initial={{ opacity: 0, x: -16 }}
@@ -192,6 +201,27 @@ function Header() {
         )}
       </AnimatePresence>
     </>
+  );
+}
+
+/** Rewards / account link: "Sign in" when signed out, the points balance when signed in. */
+function AccountLink({ points }: { points: number | null }) {
+  const signedIn = points !== null;
+  return (
+    <Link
+      href="/account"
+      className="grid h-11 min-w-11 place-items-center rounded-full font-bold transition-colors hover:bg-paper/10 sm:flex sm:items-center sm:gap-2 sm:px-3"
+      aria-label={signedIn ? `Your rewards, ${points} points` : 'Sign in for rewards'}
+      data-testid="link-account"
+    >
+      <UserRound className="h-5 w-5 lg:hidden" aria-hidden="true" />
+      <span className="hidden lg:inline">{signedIn ? 'Rewards' : 'Sign in'}</span>
+      {signedIn && (
+        <span className="hidden h-6 min-w-6 place-items-center rounded-full bg-gold px-1.5 text-[13px] text-night sm:grid">
+          {points.toLocaleString()}
+        </span>
+      )}
+    </Link>
   );
 }
 
