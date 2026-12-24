@@ -3,6 +3,7 @@
 @import '@fontsource/zen-kaku-gothic-new/latin-400.css';
 @import '@fontsource/zen-kaku-gothic-new/latin-500.css';
 @import '@fontsource/zen-kaku-gothic-new/latin-700.css';
+@import '@fontsource/knewave/latin-400.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -14,14 +15,14 @@
  * text-haze, border-sakura/40.
  */
 @theme {
-  --color-night: #120c2b;   /* page background */
-  --color-plum: #24164f;    /* cards and panels */
-  --color-plum-2: #2f1d66;  /* raised panels, hover */
+  --color-night: #0b0a0e;   /* page background: matte black, like the mailer bags */
+  --color-plum: #19161f;    /* cards and panels */
+  --color-plum-2: #25212d;  /* raised panels, hover */
   --color-sakura: #ff4fa3;  /* main accent, buttons */
   --color-aqua: #3fe6e0;    /* second accent */
   --color-gold: #ffb23e;    /* prices, announcement */
   --color-paper: #f5f1ff;   /* main text */
-  --color-haze: #b8adda;    /* secondary text */
+  --color-haze: #bfb7d1;    /* secondary text */
 
   --animate-marquee: marquee var(--marquee-duration, 48s) linear infinite;
 }
@@ -68,6 +69,7 @@
   --font-sans: var(--app-font-sans);
   --font-display: var(--app-font-display);
   --font-mono: var(--app-font-mono);
+  --font-paint: 'Knewave', var(--app-font-display);
 
   --radius-sm: calc(var(--radius) - 8px);
   --radius-md: calc(var(--radius) - 4px);
@@ -83,44 +85,44 @@
   --app-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius: 1.25rem;
 
-  --background: 252 56% 11%;
+  --background: 250 16% 5%;
   --foreground: 257 100% 97%;
 
-  --border: 255 40% 26%;
-  --input: 255 40% 26%;
+  --border: 260 10% 22%;
+  --input: 260 10% 22%;
   --ring: 178 77% 57%;
 
-  --card: 255 56% 20%;
+  --card: 260 16% 10%;
   --card-foreground: 257 100% 97%;
-  --card-border: 255 40% 30%;
+  --card-border: 260 10% 26%;
 
   --primary: 331 100% 65%;
-  --primary-foreground: 252 56% 11%;
+  --primary-foreground: 250 16% 5%;
 
-  --secondary: 255 56% 20%;
+  --secondary: 260 16% 10%;
   --secondary-foreground: 257 100% 97%;
 
-  --muted: 255 56% 20%;
-  --muted-foreground: 255 41% 77%;
+  --muted: 260 16% 10%;
+  --muted-foreground: 258 20% 77%;
 
   --accent: 178 77% 57%;
-  --accent-foreground: 252 56% 11%;
+  --accent-foreground: 250 16% 5%;
 
   --destructive: 350 90% 62%;
   --destructive-foreground: 257 100% 97%;
 
-  --sidebar: 252 56% 11%;
+  --sidebar: 250 16% 5%;
   --sidebar-foreground: 257 100% 97%;
-  --sidebar-border: 255 40% 26%;
+  --sidebar-border: 260 10% 22%;
   --sidebar-primary: 331 100% 65%;
-  --sidebar-primary-foreground: 252 56% 11%;
-  --sidebar-accent: 255 56% 20%;
+  --sidebar-primary-foreground: 250 16% 5%;
+  --sidebar-accent: 260 16% 10%;
   --sidebar-accent-foreground: 257 100% 97%;
   --sidebar-ring: 178 77% 57%;
 
-  --popover: 255 56% 20%;
+  --popover: 260 16% 10%;
   --popover-foreground: 257 100% 97%;
-  --popover-border: 255 40% 30%;
+  --popover-border: 260 10% 26%;
 }
 
 @layer base {
@@ -170,12 +172,17 @@
   .btn-ghost {
     @apply text-aqua;
     box-shadow: inset 0 0 0 2px var(--color-aqua);
+    /* Dark backing so outlined buttons stay readable over the graffiti */
+    background-color: rgb(11 10 14 / 0.7);
+    backdrop-filter: blur(6px);
   }
   .btn-ghost:hover { box-shadow: inset 0 0 0 2px var(--color-aqua), 0 0 30px rgb(63 230 224 / 0.3); }
 
   .btn-gold {
     @apply text-gold;
     box-shadow: inset 0 0 0 2px var(--color-gold);
+    background-color: rgb(11 10 14 / 0.7);
+    backdrop-filter: blur(6px);
   }
   .btn-gold:hover { box-shadow: inset 0 0 0 2px var(--color-gold), 0 0 30px rgb(255 178 62 / 0.3); }
 
@@ -301,24 +308,43 @@
 }
 .flicker-on-hover:hover { animation: flicker 0.5s; }
 
-/* Night drive down a neon street behind every page (components/NeonStreet.tsx) */
-.neon-street {
+/* Graffiti wall behind every page (components/GraffitiWall.tsx, lib/graffiti.ts) */
+@property --wash-hue {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 330;
+}
+.graffiti-wall {
   position: fixed;
   top: 0;
   left: 0;
   z-index: -1;
-  display: block;
   width: 100%;
   height: 100vh;
   height: 100lvh;
+  overflow: hidden;
   pointer-events: none;
+  background: var(--color-night);
 }
-/* Devices without WebGL get a still glow instead of the street */
-.neon-street--flat {
+.graffiti-wall__art {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.6s ease;
+}
+.graffiti-wall__art canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+/* Glow in the product's colour on product pages; glides between colours */
+.graffiti-wall__wash {
+  position: absolute;
+  inset: 0;
   background:
-    radial-gradient(60% 40% at 50% 47%, rgba(255, 79, 163, 0.28), transparent 70%),
-    radial-gradient(90% 60% at 50% 55%, rgba(122, 60, 200, 0.22), transparent 75%),
-    #0a0618;
+    radial-gradient(70% 55% at 50% 28%, hsl(var(--wash-hue) 95% 58% / 0.22), transparent 72%),
+    radial-gradient(60% 45% at 50% 105%, hsl(var(--wash-hue) 95% 52% / 0.16), transparent 70%);
+  transition: opacity 1s ease, --wash-hue 1.2s ease;
 }
 
 /* Glow in the product's own colour (set --glow on the element) */

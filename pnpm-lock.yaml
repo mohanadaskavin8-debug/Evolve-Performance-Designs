@@ -197,6 +197,9 @@ importers:
 
   artifacts/storefront:
     dependencies:
+      '@fontsource/knewave':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@gsap/react':
         specifier: ^2.1.2
         version: 2.1.2(gsap@3.15.0)(react@19.1.0)
@@ -538,6 +541,9 @@ packages:
 
   '@fontsource/dela-gothic-one@5.3.1':
     resolution: {integrity: sha512-jJ64Gbz6Ta946h746y+zgSHZob1IShyQXSMaggWLtWVtFO2A7sffWSgDrPOID/+fhjO/erLjcxNM+4OW1sfeMQ==}
+
+  '@fontsource/knewave@5.3.1':
+    resolution: {integrity: sha512-4zi8Ld1g+ik03A4XyViyjX73BCad2qkOrkUJAxrSgp4YRQ/W2qkaYZXbZ1178J3VcG14uDaS7GIwv7nFZW2aFQ==}
 
   '@fontsource/zen-kaku-gothic-new@5.3.2':
     resolution: {integrity: sha512-D4UUDvElaDcuuMmVooVkwfYOOsEl56T/W2DG7hj0YhM8telEXJVULVIzAg3ZEMkTHfN4QOVEvfrn47GOeSsmpQ==}
@@ -2755,6 +2761,8 @@ snapshots:
   '@floating-ui/utils@0.2.12': {}
 
   '@fontsource/dela-gothic-one@5.3.1': {}
+
+  '@fontsource/knewave@5.3.1': {}
 
   '@fontsource/zen-kaku-gothic-new@5.3.2': {}
 

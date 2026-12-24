@@ -3,7 +3,15 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { SITE } from '@/content/site';
 import { KanjiMark } from '@/components/KanjiMark';
 
-const INTRO_MS = 2500;
+export const INTRO_MS = 2500;
+
+/** True when this page load will show the logo intro. */
+export function introWillPlay(): boolean {
+  if (typeof window === 'undefined') return false;
+  const skipIntro = new URLSearchParams(window.location.search).get('intro') === '0';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return !skipIntro && !reducedMotion;
+}
 
 /**
  * ~2.5s logo intro on every full page load. Skipped with ?intro=0 (tests,
@@ -13,9 +21,7 @@ export function SiteIntro() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const skipIntro = new URLSearchParams(window.location.search).get('intro') === '0';
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (skipIntro || reducedMotion) return;
+    if (!introWillPlay()) return;
 
     // Lock scrolling and make the page behind the overlay inert while it plays.
     const appRoot = document.querySelector('[data-site-root]');

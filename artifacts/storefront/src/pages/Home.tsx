@@ -14,6 +14,7 @@ import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { shopifySized } from '@/components/ProductPhoto';
 import { KanjiMark } from '@/components/KanjiMark';
 import { RisingText } from '@/components/RisingText';
+import { SprayLine } from '@/components/SprayLine';
 import { ShopUnavailable } from '@/components/ShopUnavailable';
 
 /**
@@ -23,6 +24,13 @@ import { ShopUnavailable } from '@/components/ShopUnavailable';
  */
 const WIDE = 16 / 9;
 const TALL = 4 / 5;
+
+/** "SEASON 1" letters fade from hot pink to purple, with a blue 1, as on the mailer bags. */
+const TITLE_COLOURS = ['#ff2e93', '#fb31ae', '#ee35c9', '#d43ae2', '#b33df2', '#9440fb', '#3d8bff'];
+const titleLetter = (i: number) => ({
+  color: TITLE_COLOURS[Math.min(i, TITLE_COLOURS.length - 1)],
+  textShadow: `0 0 34px ${TITLE_COLOURS[Math.min(i, TITLE_COLOURS.length - 1)]}66`,
+});
 
 export default function Home() {
   const { data, isLoading, isError } = useAllProducts();
@@ -44,7 +52,14 @@ export default function Home() {
       )}
 
       <section className="mx-auto max-w-[1440px] px-5 pt-20 md:px-12 md:pt-24">
-        <h2 className="section-title">Pick your gear</h2>
+        <h2 className="section-title relative isolate w-fit">
+          Pick your gear
+          <SprayLine
+            color="#ff2e93"
+            seed={11}
+            className="absolute -bottom-[0.32em] -left-[0.2em] -z-10 h-[0.6em] w-[108%]"
+          />
+        </h2>
         <p className="mt-2 max-w-2xl text-haze">
           Straps lock your grip on pulls. Wraps keep your wrists stacked on presses. Elbow wraps keep your elbows snug
           when the weight gets heavy.
@@ -80,21 +95,21 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
   useParallax(stageRef);
 
   return (
-    <section className="relative isolate mx-auto max-w-[1440px] px-5 pb-16 pt-8 text-center md:px-12 md:pb-24 md:pt-10">
+    <section className="relative isolate mx-auto max-w-[1440px] px-5 pb-16 pt-8 text-center md:px-12 md:pb-24 md:pt-6">
       {/* Spotlight behind the boxes */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            'radial-gradient(520px 380px at 50% 30%, rgba(255,79,163,0.30), transparent 70%), radial-gradient(380px 300px at 30% 36%, rgba(255,178,62,0.16), transparent 70%), radial-gradient(380px 300px at 70% 36%, rgba(63,230,224,0.14), transparent 70%)',
+            'radial-gradient(720px 500px at 50% 30%, rgba(255,46,147,0.26), transparent 70%), radial-gradient(480px 380px at 30% 36%, rgba(255,140,40,0.14), transparent 70%), radial-gradient(480px 380px at 70% 36%, rgba(61,139,255,0.14), transparent 70%)',
         }}
       />
 
       {/* Two floating boxes, one per category. The right one sits a little lower. */}
       <div
         ref={stageRef}
-        className="relative mx-auto flex max-w-[600px] items-start justify-center gap-5 [perspective:1200px] md:gap-12"
+        className="relative mx-auto flex max-w-[880px] items-start justify-center gap-4 [perspective:1400px] md:gap-16"
       >
         <FloatBox
           slug="elbow-wraps"
@@ -113,19 +128,24 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
           delay={0.35}
           bobDelay={-3.4}
           depth={32}
-          className="mt-8 md:mt-12"
+          className="mt-10 md:mt-12"
         />
       </div>
 
-      <h1
-        className="mt-6 font-display text-[clamp(64px,15vw,150px)] leading-[0.95] md:mt-8"
-        style={{ textShadow: '0 0 50px rgba(255,79,163,0.5)' }}
-      >
-        <RisingText lines={['Season 1']} stagger={70} startDelay={450} />
+      <h1 className="relative isolate mx-auto mt-7 w-fit -rotate-3 font-paint text-[clamp(68px,13vw,148px)] uppercase leading-[1] md:-mt-3">
+        <RisingText lines={['Season 1']} stagger={70} startDelay={450} charStyle={titleLetter} />
+        <SprayLine
+          color="#ff6a1a"
+          when="load"
+          delay={1.2}
+          seed={7}
+          drips={4}
+          className="absolute -bottom-[0.3em] left-[4%] -z-10 h-[0.5em] w-[94%]"
+        />
       </h1>
       <p
-        className="fade-in mt-3 font-display text-[clamp(17px,2.4vw,30px)] text-haze md:mt-4"
-        style={{ animationDelay: '1.1s' }}
+        className="fade-in mt-8 font-display text-[clamp(17px,2.4vw,30px)] text-paper/85 md:mt-10"
+        style={{ animationDelay: '1.1s', textShadow: '0 2px 18px rgba(0,0,0,0.9)' }}
       >
         One-time Limited Edition Drop
       </p>
@@ -181,7 +201,7 @@ function FloatBox({
 
   return (
     // Outer: flies in. Middle: follows the mouse. Inner: floats.
-    <div className={`cine-in relative w-[44%] max-w-[230px] ${className}`} style={{ animationDelay: `${delay}s` }}>
+    <div className={`cine-in relative w-[47%] max-w-[340px] ${className}`} style={{ animationDelay: `${delay}s` }}>
       <div data-depth={depth} className="transition-transform duration-200 ease-out will-change-transform">
         <div className="float-bob" style={motion}>
           {product && photo ? (
@@ -194,14 +214,14 @@ function FloatBox({
                 }}
               >
                 <img
-                  src={shopifySized(photo, 600)}
+                  src={shopifySized(photo, 800)}
                   alt={product.title}
                   fetchPriority="high"
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
                 />
               </span>
               <span
-                className={`absolute -bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-bold shadow-[0_8px_24px_rgba(0,0,0,0.4)] md:px-4 md:py-2 md:text-[15px] ${ACCENT_STYLES[category.accent].chip}`}
+                className={`absolute -bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-bold shadow-[0_8px_24px_rgba(0,0,0,0.4)] md:-bottom-5 md:px-5 md:py-2.5 md:text-[17px] ${ACCENT_STYLES[category.accent].chip}`}
               >
                 {category.name} →
               </span>
@@ -217,7 +237,7 @@ function FloatBox({
       {/* Coloured light on the "floor", shrinking as the box rises */}
       <div
         aria-hidden="true"
-        className="float-shadow mx-auto mt-9 h-5 w-[80%] rounded-[50%] blur-xl"
+        className="float-shadow mx-auto mt-7 h-5 w-[80%] rounded-[50%] blur-xl"
         style={{ background: tint, animationDelay: `${bobDelay}s` }}
       />
     </div>
@@ -376,7 +396,14 @@ function NewestDesigns({ total }: { total: number }) {
   return (
     <section className="mx-auto max-w-[1440px] px-5 pt-20 md:px-12 md:pt-24">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 className="section-title">Newest designs</h2>
+        <h2 className="section-title relative isolate w-fit">
+          Newest designs
+          <SprayLine
+            color="#3d8bff"
+            seed={23}
+            className="absolute -bottom-[0.32em] -left-[0.2em] -z-10 h-[0.6em] w-[108%]"
+          />
+        </h2>
         <Link href="/products" className="font-bold text-aqua underline-offset-4 hover:underline">
           {total ? `See all ${total} designs` : 'See all designs'}
         </Link>

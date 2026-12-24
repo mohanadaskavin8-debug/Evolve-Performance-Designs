@@ -6,7 +6,7 @@ import { SITE } from '@/content/site';
 import { useCart } from '@/lib/cart';
 import { useAccount } from '@/lib/account';
 import { cn } from '@/lib/utils';
-import NeonStreet from '@/components/NeonStreet';
+import GraffitiWall from '@/components/GraffitiWall';
 
 const LOGO = `${import.meta.env.BASE_URL}brand/ep-logo-white.png`;
 
@@ -21,7 +21,7 @@ const NAV = [
 export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="relative isolate flex min-h-[100dvh] flex-col bg-night text-paper">
-      <NeonStreet />
+      <GraffitiWall />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-paper focus:px-4 focus:py-2 focus:text-night"
@@ -70,7 +70,7 @@ function Header() {
         className={cn(
           'sticky top-0 z-40 transition-[background-color,box-shadow] duration-300',
           scrolled || open
-            ? 'bg-night/80 shadow-[0_1px_0_rgba(184,173,218,0.12)] backdrop-blur-xl'
+            ? 'bg-night/80 shadow-[0_1px_0_rgba(191,183,209,0.12)] backdrop-blur-xl'
             : 'bg-night/40 backdrop-blur-md',
         )}
       >
@@ -207,7 +207,7 @@ function AccountLink({ points }: { points: number | null }) {
 function Footer() {
   const year = new Date().getFullYear();
   return (
-    <footer className="relative mt-24 overflow-hidden border-t border-paper/10 bg-[#0d0822]">
+    <footer className="relative mt-24 overflow-hidden border-t border-paper/10 bg-[#070609]">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sakura/60 to-transparent" />
       <div className="mx-auto grid max-w-[1440px] gap-12 px-5 pb-10 pt-16 md:grid-cols-[1.4fr_1fr_1fr] md:px-12">
         <div>
