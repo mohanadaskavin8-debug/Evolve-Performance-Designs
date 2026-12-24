@@ -1,400 +1,319 @@
 /**
- * The animated background: a night drive down a rainy Tokyo street.
+ * The animated background: a night drive down a rainy Tokyo street, drawn the
+ * way a film camera would see it. The street is slightly out of focus, so
+ * lights melt into soft discs and signs into glowing panels; everything
+ * streaks with speed, the wet road mirrors it all, and the picture gets lens
+ * glow, widescreen light streaks, rain and film grain.
  *
- * Everything is drawn on one <canvas> with plain 2D drawing, so it runs on any
- * phone or computer without extra libraries. The street is a loop of made-up
- * buildings, neon signs, lanterns, power lines and car light trails that is
- * built once from a fixed random seed; each frame only moves the camera
- * forward and redraws what is in view.
+ * It runs on the graphics chip (WebGL). The street is built once from a fixed
+ * random seed and repeats every LOOP metres; each frame only moves the camera.
+ * The GPU programs are in neonStreetShaders.ts.
  *
  * World units are metres. X runs across the street (0 = centre line, left is
- * negative), Y is height above the road, Z is distance ahead of the camera.
+ * negative), Y is height above the road, Z is distance ahead.
  */
+import {
+  BG_FRAG,
+  BLUR_FRAG,
+  DOWN_FRAG,
+  EL_FRAG,
+  EL_VERT,
+  FLARE_FRAG,
+  OCC_FRAG,
+  POST_FRAG,
+  QUAD_VERT,
+} from './neonStreetShaders';
 
-const LOOP = 300; // the street repeats every 300 m
-const FAR = 230; // how far ahead is drawn
-const NEAR = 0.8;
-const ROAD = 7; // centre line to kerb
-const FACADE = 10.6; // centre line to shop fronts
-const CAM_H = 1.35;
-const TRAIL_LOOP = 320;
+const LOOP = 240; // the street repeats every 240 m
+const FAR = 190; // how far ahead is drawn
+const SEG = 12; // length of one building
+const FACADE = 8.6; // centre line to building fronts
+const POLE_X = 7.3;
+const POLE_SPAN = 30;
+const POLE_H = 9.2;
+const CAM_H = 1.25;
+const LANE = -1.75; // Japan drives on the left
+const TIME_WRAP = 1200; // car speeds are multiples of 0.2 m/s, so they line up again after this many seconds
 
-const NEON = ['#ff4fa3', '#3fe6e0', '#ffb23e', '#a77bff', '#ff5a6e', '#ff4fa3', '#3fe6e0'];
-const LIT_BOARDS = ['#fff3d6', '#ffe08a', '#ff9ccc', '#9ff5f1', '#ffd0a0'];
-const WINDOW_COLORS = ['#ffcf86', '#ffdca8', '#bfe3ff', '#ff9ccc'];
-const SHOP_COLORS = ['#ffd9a0', '#ffe9c8', '#ff8fc8', '#8ff3ef', '#ffc46b'];
+type RGB = [number, number, number];
 
-type Seg = [number, number, number, number];
-const box = (x: number, y: number, w: number, h: number): Seg[] => [
-  [x, y, x + w, y],
-  [x + w, y, x + w, y + h],
-  [x + w, y + h, x, y + h],
-  [x, y + h, x, y],
+const NEON: RGB[] = [
+  [1.0, 0.24, 0.6],
+  [0.2, 0.9, 0.88],
+  [1.0, 0.62, 0.2],
+  [0.6, 0.4, 1.0],
+  [1.0, 0.2, 0.28],
+  [1.0, 0.24, 0.6],
+  [0.2, 0.9, 0.88],
+  [0.3, 1.0, 0.55],
+];
+const BOARDS: RGB[] = [
+  [1.0, 0.92, 0.78],
+  [1.0, 0.8, 0.36],
+  [1.0, 0.5, 0.74],
+  [0.5, 0.95, 1.0],
+  [1.0, 0.42, 0.36],
+  [0.82, 0.7, 1.0],
+];
+const WARM: RGB[] = [
+  [1.0, 0.78, 0.5],
+  [1.0, 0.86, 0.66],
+  [1.0, 0.6, 0.72],
+  [0.6, 0.92, 1.0],
+];
+const NIGHT: RGB = [0x12 / 255, 0x0c / 255, 0x2b / 255];
+const DEFAULT_HAZE: RGB = [0.13, 0.04, 0.17];
+
+/** Quality steps, from best to lightest: canvas sharpness and the size the street is drawn at. */
+const QUALITY = [
+  { dpr: 1.25, scene: 0.8 },
+  { dpr: 1, scene: 0.65 },
+  { dpr: 0.8, scene: 0.5 },
+  { dpr: 0.6, scene: 0.4 },
 ];
 
-/** Made-up shapes on a 12x12 grid that read as Japanese lettering from a distance. */
-const GLYPHS: Seg[][] = [
-  [...box(1, 0, 10, 12), [1, 6, 11, 6]],
-  [
-    [1, 2, 11, 2],
-    [0, 7, 12, 7],
-    [6, 2, 6, 12],
-  ],
-  [
-    [0, 3, 12, 3],
-    [0, 9, 12, 9],
-    [3, 0, 3, 12],
-    [9, 0, 9, 12],
-  ],
-  [
-    [1, 1, 11, 1],
-    [6, 1, 6, 11],
-    [0, 11, 12, 11],
-  ],
-  [
-    [0, 4, 12, 4],
-    [6, 0, 6, 12],
-    [6, 4, 1, 11],
-    [6, 4, 11, 11],
-  ],
-  [[0, 3, 12, 3], [6, 0, 6, 6], ...box(2, 6, 8, 6)],
-  [[2, 0, 2, 12], [0, 4, 5, 4], ...box(7, 1, 5, 5), [7, 9, 12, 9], [9, 6, 9, 12]],
-  [
-    [1, 1, 11, 1],
-    [2, 6, 10, 6],
-    [0, 11, 12, 11],
-    [6, 1, 6, 11],
-  ],
-  [
-    [1, 0, 1, 12],
-    [11, 0, 11, 12],
-    [1, 0, 5, 0],
-    [7, 0, 11, 0],
-    [1, 4, 5, 4],
-    [7, 4, 11, 4],
-  ],
-  [
-    [0, 4, 12, 4],
-    [6, 0, 6, 4],
-    [6, 4, 1, 12],
-    [6, 4, 11, 12],
-  ],
-  [...box(1, 1, 10, 10), [1, 6, 11, 6], [6, 1, 6, 11]],
-  [
-    [1, 3, 11, 3],
-    [11, 3, 9, 12],
-    [5, 0, 2, 12],
-  ],
-  [
-    [2, 1, 10, 1],
-    [0, 5, 12, 5],
-    [12, 5, 6, 12],
-  ],
-  [[1, 6, 11, 6]],
-  [
-    [1, 2, 3, 4],
-    [1, 11, 11, 2],
-  ],
-];
+interface Light {
+  x: number;
+  y: number;
+  z: number;
+  sign?: boolean;
+  size: number;
+  height?: number;
+  vel?: number;
+  power: number;
+  color: RGB;
+  tint?: number;
+  soft?: number;
+  flicker?: number;
+  rows?: number;
+  neon?: boolean;
+  reflect?: boolean;
+}
 
-function rng(seed: number) {
-  let s = seed;
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
   return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const wrap = (v: number, period: number, back: number) => ((((v + back) % period) + period) % period) - back;
 
-function hexRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-function hslRgb(h: number, s: number, l: number): [number, number, number] {
+function hslRgb(h: number, s: number, l: number): RGB {
+  const k = (n: number) => (n + h / 30) % 12;
   const a = s * Math.min(l, 1 - l);
-  const f = (n: number) => {
-    const k = (n + h / 30) % 12;
-    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
-  };
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
   return [f(0), f(8), f(4)];
 }
 
-const rgb = (c: [number, number, number], a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-const mix = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
+const FLOATS = 20; // per vertex
+const CORNERS = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, -1],
+  [1, 1],
+  [-1, 1],
 ];
 
-function canvas(w: number, h: number) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.ceil(w));
-  c.height = Math.max(1, Math.ceil(h));
-  return c;
-}
-
-/* ── Sprites (drawn once) ─────────────────────────────────────────────────── */
-
-const PX = 44; // sprite pixels per metre
-const PAD = 0.7; // glow room around a sign, in metres
-
-interface Sprite {
-  img: HTMLCanvasElement;
-  refl: HTMLCanvasElement;
-}
-
-/** A vertical sign that sticks out from a building and faces down the street. */
-function signSprite(r: () => number, w: number, h: number): Sprite {
-  const img = canvas((w + PAD * 2) * PX, (h + PAD * 2) * PX);
-  const g = img.getContext('2d')!;
-  g.translate(PAD * PX, PAD * PX);
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  const lit = r() < 0.38;
-  const color = lit ? LIT_BOARDS[Math.floor(r() * LIT_BOARDS.length)] : NEON[Math.floor(r() * NEON.length)];
-  const W = w * PX;
-  const H = h * PX;
-  const radius = Math.min(W, H) * 0.12;
-  g.shadowColor = color;
-  g.shadowBlur = PX * (lit ? 0.7 : 0.45);
-  g.beginPath();
-  g.roundRect(0, 0, W, H, radius);
-  if (lit) {
-    g.fillStyle = color;
-    g.fill();
-  } else {
-    g.fillStyle = '#0b0619';
-    g.fill();
-    g.strokeStyle = color;
-    g.lineWidth = PX * 0.07;
-    g.stroke();
-  }
-  // Lettering, stacked top to bottom.
-  const cell = W * 0.62;
-  const step = cell * 1.28;
-  const count = Math.max(1, Math.floor((H - cell * 0.5) / step));
-  const top = (H - (count - 1) * step - cell) / 2;
-  g.strokeStyle = lit ? '#1d0c33' : color;
-  g.shadowBlur = lit ? 0 : PX * 0.3;
-  g.lineWidth = Math.max(1.5, cell * (lit ? 0.11 : 0.085));
-  g.beginPath();
-  for (let i = 0; i < count; i++) {
-    const glyph = GLYPHS[Math.floor(r() * GLYPHS.length)];
-    const ox = (W - cell) / 2;
-    const oy = top + i * step;
-    for (const [x1, y1, x2, y2] of glyph) {
-      g.moveTo(ox + (x1 / 12) * cell, oy + (y1 / 12) * cell);
-      g.lineTo(ox + (x2 / 12) * cell, oy + (y2 / 12) * cell);
-    }
-  }
-  g.stroke();
-  return { img, refl: reflection(img) };
-}
-
-/** Paper lantern. */
-function lanternSprite(color: string): Sprite {
-  const w = 0.55;
-  const h = 0.75;
-  const img = canvas((w + PAD * 2) * PX, (h + PAD * 2) * PX);
-  const g = img.getContext('2d')!;
-  const cx = img.width / 2;
-  const cy = img.height / 2;
-  const glow = g.createRadialGradient(cx, cy, 0, cx, cy, img.width / 2);
-  glow.addColorStop(0, color);
-  glow.addColorStop(0.35, color + 'aa');
-  glow.addColorStop(1, color + '00');
-  g.fillStyle = glow;
-  g.fillRect(0, 0, img.width, img.height);
-  g.fillStyle = '#ffe6c4';
-  g.beginPath();
-  g.ellipse(cx, cy, (w * PX) / 2.6, (h * PX) / 2.4, 0, 0, Math.PI * 2);
-  g.globalAlpha = 0.55;
-  g.fill();
-  return { img, refl: reflection(img) };
-}
-
-/** Blurred, flipped copy used for reflections on the wet road. */
-function reflection(src: HTMLCanvasElement) {
-  const small = canvas(src.width / 7, src.height / 7);
-  const g = small.getContext('2d')!;
-  g.translate(0, small.height);
-  g.scale(1, -1);
-  g.drawImage(src, 0, 0, small.width, small.height);
-  return small;
-}
-
-/** Far-off skyline and a red lattice tower at the end of the street. */
-function skylineSprite(): HTMLCanvasElement {
-  const W = 1800;
-  const H = 300;
-  const c = canvas(W, H);
-  const g = c.getContext('2d')!;
-  const r = rng(91);
-  const layer = (fill: string, minH: number, maxH: number, lit: string) => {
-    let x = 0;
-    g.fillStyle = fill;
-    const lights: [number, number][] = [];
-    while (x < W) {
-      const w = 18 + r() * 46;
-      const h = minH + r() * r() * (maxH - minH);
-      g.fillRect(x, H - h, w + 1, h);
-      for (let y = H - h + 6; y < H - 4; y += 7) {
-        for (let wx = x + 3; wx < x + w - 3; wx += 6) if (r() < 0.07) lights.push([wx, y]);
-      }
-      x += w;
-    }
-    g.fillStyle = lit;
-    for (const [lx, ly] of lights) g.fillRect(lx, ly, 2, 2);
-  };
-  layer('#24184d', 60, 220, 'rgba(200,180,255,0.55)');
-  // Tower in the middle.
-  const tx = W / 2;
-  const base = H;
-  const top = H - 270;
-  const half = (y: number) => 3 + 34 * Math.pow((y - top) / (base - top), 2.1);
-  const glow = g.createRadialGradient(tx, H - 120, 0, tx, H - 120, 170);
-  glow.addColorStop(0, 'rgba(255,106,61,0.4)');
-  glow.addColorStop(1, 'rgba(255,106,61,0)');
-  g.fillStyle = glow;
-  g.fillRect(tx - 200, 0, 400, H);
-  g.strokeStyle = '#ff7a45';
-  g.lineWidth = 1.4;
-  g.beginPath();
-  g.moveTo(tx - half(base), base);
-  for (let y = base; y >= top; y -= 6) g.lineTo(tx - half(y), y);
-  g.lineTo(tx, top - 40);
-  for (let y = top; y <= base; y += 6) g.lineTo(tx + half(y), y);
-  g.stroke();
-  g.globalAlpha = 0.55;
-  g.beginPath();
-  for (let y = base; y > top + 10; y -= 14) {
-    g.moveTo(tx - half(y), y);
-    g.lineTo(tx + half(y - 14), y - 14);
-    g.moveTo(tx + half(y), y);
-    g.lineTo(tx - half(y - 14), y - 14);
-  }
-  g.stroke();
-  g.globalAlpha = 1;
-  g.fillStyle = '#ffb27a';
-  g.fillRect(tx - half(base - 110) - 6, base - 110, (half(base - 110) + 6) * 2, 8);
-  g.fillRect(tx - half(base - 200) - 4, base - 200, (half(base - 200) + 4) * 2, 5);
-  layer('#160e33', 20, 110, 'rgba(255,214,150,0.6)');
-  return c;
-}
-
-/* ── The street (built once) ──────────────────────────────────────────────── */
-
-interface Building {
-  side: number;
-  z: number;
-  len: number;
-  x: number;
-  h: number;
-  color: [number, number, number];
-  windows: { color: string; cells: number[] }[];
-  shop: string | null;
-  strip: { y: number; color: string } | null;
-}
-
-interface Sign {
-  side: number;
-  z: number;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  sprite: Sprite;
-  flicker: number;
-  lantern: boolean;
-}
-
-interface Trail {
-  x: number;
-  z: number;
-  len: number;
-  rel: number;
-  color: [number, number, number];
-}
-
+/** Builds the street once: building heights and every light in it. */
 function buildStreet() {
-  const r = rng(7);
-  const buildings: Building[] = [];
-  const signs: Sign[] = [];
-  const lanterns = {
-    red: lanternSprite('#ff3b30'),
-    white: lanternSprite('#ffd9a0'),
-  };
-  for (const side of [-1, 1]) {
-    let z = 0;
-    while (z < LOOP - 4) {
-      const len = Math.min(5 + r() * 17, LOOP - 1 - z);
-      const h = 8 + r() * r() * 48 + r() * 6;
-      const x = FACADE + (r() < 0.28 ? 0.6 + r() * 1.4 : 0);
-      const shade = 0.75 + r() * 0.5;
-      const color: [number, number, number] = [16 * shade, 10 * shade, 38 * shade];
-      const lit = 0.08 + r() * 0.35;
-      const windows = WINDOW_COLORS.map((c) => ({ color: c, cells: [] as number[] }));
-      for (let y = 4.4; y < h - 1.8; y += 3.3) {
-        const floorLit = r() < 0.6 ? lit * 1.6 : lit * 0.25;
-        for (let dz = 0.9; dz < len - 1.6; dz += 2.4) {
-          if (r() < floorLit) {
-            const k = r();
-            windows[k < 0.55 ? 0 : k < 0.75 ? 1 : k < 0.92 ? 2 : 3].cells.push(dz, y);
-          }
-        }
-      }
-      const shop = r() < 0.62 ? SHOP_COLORS[Math.floor(r() * SHOP_COLORS.length)] : null;
-      const strip = r() < 0.4 ? { y: 3.7 + r() * 2.4, color: NEON[Math.floor(r() * NEON.length)] } : null;
-      buildings.push({ side, z, len, x, h, color, windows, shop, strip });
+  const r = mulberry32(20261224);
+  const pick = <T>(a: T[]) => a[Math.floor(r() * a.length)];
+  const n = LOOP / SEG;
+  const heights = new Uint8Array(n * 2);
+  const lights: Light[] = [];
 
-      const signCount = r() < 0.7 ? 1 + Math.floor(r() * 2) : 0;
-      for (let i = 0; i < signCount; i++) {
-        const w = 0.75 + r() * 0.45;
-        const y = 3.6 + r() * 3;
-        const sh = Math.min(2.6 + r() * 5.5, h - y - 0.5);
-        if (sh < 1.6) continue;
-        signs.push({
-          side,
-          z: z + 0.8 + r() * Math.max(0.1, len - 1.6),
-          x: x - (0.7 + r() * 0.8),
+  for (let side = 0; side < 2; side++) {
+    const s = side ? 1 : -1;
+    for (let i = 0; i < n; i++) {
+      const H = r() < 0.14 ? 30 + r() * 14 : 9 + r() * 19;
+      heights[side * n + i] = Math.round((H / 48) * 255);
+      const z0 = i * SEG;
+
+      // Vertical signs sticking out from the building
+      const signs = r() < 0.85 ? (r() < 0.5 ? 2 : 1) : 0;
+      for (let k = 0; k < signs; k++) {
+        const y = 2.5 + r() * 2.6;
+        const height = Math.min(2.6 + r() * 5.8, H - y - 0.8);
+        if (height < 1.6) continue;
+        const half = 0.3 + r() * 0.16;
+        const neon = r() < 0.55;
+        lights.push({
+          x: s * (FACADE - 0.7 - r() * 0.6),
           y,
-          w,
-          h: sh,
-          sprite: signSprite(r, w, sh),
-          flicker: r() < 0.22 ? r() * 100 : -1,
-          lantern: false,
+          z: z0 + SEG * ((k + 0.2 + r() * 0.6) / signs),
+          sign: true,
+          size: half,
+          height,
+          power: neon ? 2.2 + r() * 1.0 : 0.95 + r() * 0.5,
+          color: neon ? pick(NEON) : pick(BOARDS),
+          tint: r() < 0.55 ? 1 : 0,
+          flicker: neon && r() < 0.3 ? 1 : 0,
+          rows: Math.max(1, Math.floor(height / (half * 2 * 1.12))),
+          neon,
+          reflect: true,
         });
       }
-      if (shop && r() < 0.45) {
-        const sprite = r() < 0.65 ? lanterns.red : lanterns.white;
-        for (let dz = 1; dz < Math.min(len - 0.5, 9); dz += 1.5) {
-          signs.push({ side, z: z + dz, x: x - 0.45, y: 2.55, w: 0.55, h: 0.75, sprite, flicker: -1, lantern: true });
+
+      // Lit shop fronts at street level: big soft glows
+      const shops = 1 + Math.floor(r() * 2.2);
+      for (let k = 0; k < shops; k++) {
+        lights.push({
+          x: s * (FACADE - 0.1),
+          y: 1.3 + r() * 0.5,
+          z: z0 + SEG * ((k + 0.5) / shops) + (r() - 0.5) * 2,
+          size: 1.3 + r() * 0.8,
+          power: 0.18 + r() * 0.22,
+          color: pick(WARM),
+          tint: 0.5,
+          soft: 1,
+          reflect: true,
+        });
+      }
+
+      // Rows of paper lanterns
+      if (r() < 0.38) {
+        const red = r() < 0.65;
+        const count = 4 + Math.floor(r() * 5);
+        const start = z0 + 1 + r() * (SEG - count * 1.0 - 1);
+        for (let k = 0; k < count; k++) {
+          lights.push({
+            x: s * (FACADE - 0.45),
+            y: 2.85 + (r() - 0.5) * 0.08,
+            z: start + k * 1.0,
+            size: 0.24,
+            power: red ? 1.7 : 1.3,
+            color: red ? [1.0, 0.22, 0.14] : [1.0, 0.82, 0.58],
+            soft: 0.35,
+            reflect: true,
+          });
         }
       }
-      z += len + (r() < 0.3 ? 1.2 + r() * 2 : 0.15);
-    }
-  }
-  const trails: Trail[] = [];
-  const lanes: [number, number, [number, number, number]][] = [
-    [-5.2, 0.62, [255, 50, 70]],
-    [-1.75, 0.55, [255, 70, 90]],
-    [1.75, 1.75, [255, 236, 200]],
-    [5.2, 1.6, [255, 214, 150]],
-  ];
-  for (const [x, rel, color] of lanes) {
-    for (let i = 0; i < 4; i++) {
-      trails.push({ x, rel, color, z: (TRAIL_LOOP / 4) * i + r() * 40, len: 18 + r() * 40 });
-    }
-  }
-  return { buildings, signs, trails, skyline: skylineSprite() };
-}
 
-/* ── Running it ───────────────────────────────────────────────────────────── */
+      // Vending machines glowing on the pavement
+      if (r() < 0.2) {
+        lights.push({
+          x: s * (FACADE - 0.35),
+          y: 0.95,
+          z: z0 + r() * SEG,
+          size: 0.5,
+          power: 0.9,
+          color: [0.72, 0.9, 1.0],
+          soft: 0.6,
+          reflect: true,
+        });
+      }
+
+      // Office and flat windows on the upper floors
+      for (let y = 5; y < H - 1.5; y += 3.3) {
+        for (let zz = z0 + 1.2; zz < z0 + SEG - 0.8; zz += 2.4) {
+          if (r() > 0.24) continue;
+          lights.push({
+            x: s * (FACADE + 0.05),
+            y,
+            z: zz,
+            sign: true,
+            size: 0.42,
+            height: 1.25,
+            power: 0.08 + r() * 0.16,
+            color: r() < 0.7 ? [1.0, 0.86, 0.66] : [0.75, 0.88, 1.0],
+            tint: 0.25,
+            soft: 0.5,
+          });
+        }
+      }
+    }
+  }
+
+  // Street lamps
+  for (let z = 0; z < LOOP; z += 24) {
+    for (const s of [-1, 1]) {
+      lights.push({
+        x: s * 6.7,
+        y: 6.4,
+        z: z + (s > 0 ? 12 : 0),
+        size: 0.26,
+        power: 2.6,
+        color: [1.0, 0.76, 0.48],
+        soft: 0.1,
+        reflect: true,
+      });
+    }
+  }
+
+  // Traffic signals hanging over the road
+  for (const z of [55, 175]) {
+    const green = z < 100;
+    for (const x of [-3.2, 3.2]) {
+      lights.push({
+        x,
+        y: 5.6,
+        z,
+        size: 0.17,
+        power: 2.6,
+        color: green ? [0.2, 1.0, 0.72] : [1.0, 0.16, 0.1],
+        reflect: true,
+      });
+    }
+  }
+
+  // Cars. Oncoming headlights on the right, tail lights of traffic on the left.
+  const speed = (lo: number, hi: number) => Math.round((lo + r() * (hi - lo)) * 5) / 5;
+  for (let i = 0; i < 9; i++) {
+    const x = r() < 0.5 ? 1.8 : 5.2;
+    const z = r() * LOOP;
+    const vel = -speed(8, 16);
+    for (const dx of [-0.72, 0.72]) {
+      lights.push({ x: x + dx, y: 0.68, z, size: 0.15, vel, power: 6, color: [0.9, 0.94, 1.0], reflect: true });
+    }
+  }
+  for (let i = 0; i < 7; i++) {
+    const z = r() * LOOP;
+    const vel = speed(18, 46);
+    for (const dx of [-0.7, 0.7]) {
+      lights.push({ x: -5.2 + dx, y: 0.85, z, size: 0.13, vel, power: 3.4, color: [1.0, 0.1, 0.12], reflect: true });
+    }
+  }
+
+  const verts: number[] = [];
+  const push = (L: Light, refl: boolean, seed: number) => {
+    for (const [cx, cy] of CORNERS) {
+      verts.push(
+        L.x,
+        L.y,
+        L.z,
+        L.sign ? 1 : 0,
+        L.size,
+        L.height ?? 0,
+        L.vel ?? 0,
+        L.power,
+        L.color[0],
+        L.color[1],
+        L.color[2],
+        L.tint ?? 0,
+        cx,
+        cy,
+        seed,
+        refl ? 1 : 0,
+        L.soft ?? 0,
+        L.flicker ?? 0,
+        L.rows ?? 0,
+        L.neon ? 1 : 0,
+      );
+    }
+  };
+  for (const L of lights) {
+    const seed = Math.floor(r() * 997) + 1;
+    push(L, false, seed);
+    if (L.reflect) push(L, true, seed);
+  }
+  return { verts: new Float32Array(verts), count: verts.length / FLOATS, heights, perSide: n };
+}
 
 export interface NeonStreet {
   setHue(hue: number | null): void;
@@ -402,466 +321,443 @@ export interface NeonStreet {
   stop(): void;
 }
 
-interface Drop {
-  x: number;
-  y: number;
-  d: number;
+interface Target {
+  tex: WebGLTexture;
+  fb: WebGLFramebuffer;
+  w: number;
+  h: number;
+}
+
+interface Program {
+  prog: WebGLProgram;
+  u: Record<string, WebGLUniformLocation | null>;
 }
 
 export function startNeonStreet(cv: HTMLCanvasElement, reducedMotion: boolean): NeonStreet {
-  const ctx = cv.getContext('2d', { alpha: false });
-  if (!ctx) return { setHue() {}, setCalm() {}, stop() {} };
+  const noop: NeonStreet = { setHue() {}, setCalm() {}, stop() {} };
+  const opts: WebGLContextAttributes = {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    premultipliedAlpha: false,
+    preserveDrawingBuffer: false,
+  };
+  const gl2 = cv.getContext('webgl2', opts);
+  const ctx = (gl2 ?? cv.getContext('webgl', opts)) as WebGLRenderingContext | null;
+  if (!ctx) {
+    cv.classList.add('neon-street--flat');
+    return noop;
+  }
+  const gl: WebGLRenderingContext = ctx;
   const street = buildStreet();
 
-  let W = 0;
-  let H = 0;
-  let f = 1;
-  let cx = 0;
-  let hy = 0;
-  let vignette: CanvasGradient | null = null;
+  // ── GPU set-up ──
+  let progs: Record<string, Program> = {};
+  let quadBuf: WebGLBuffer | null = null;
+  let elBuf: WebGLBuffer | null = null;
+  let heightTex: WebGLTexture | null = null;
+  let targets: Target[] = [];
+  let hdr = true;
+  let halfType = 0;
+  let ok = false;
 
-  let targetHue = 322;
+  function compile(vs: string, fs: string, attribs: string[]): Program {
+    const make = (type: number, src: string) => {
+      const sh = gl.createShader(type)!;
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) || 'shader');
+      return sh;
+    };
+    const prog = gl.createProgram()!;
+    gl.attachShader(prog, make(gl.VERTEX_SHADER, vs));
+    gl.attachShader(prog, make(gl.FRAGMENT_SHADER, fs));
+    attribs.forEach((a, i) => gl.bindAttribLocation(prog, i, a));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link');
+    const u: Program['u'] = {};
+    const count = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS) as number;
+    for (let i = 0; i < count; i++) {
+      const info = gl.getActiveUniform(prog, i);
+      if (info) u[info.name] = gl.getUniformLocation(prog, info.name);
+    }
+    return { prog, u };
+  }
+
+  function setFilter(filter: number) {
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+
+  function init() {
+    const quadAttr = ['a_pos'];
+    progs = {
+      bg: compile(QUAD_VERT, BG_FRAG, quadAttr),
+      el: compile(EL_VERT, EL_FRAG, ['a_p', 'a_s', 'a_c', 'a_m', 'a_x']),
+      occ: compile(QUAD_VERT, OCC_FRAG, quadAttr),
+      down: compile(QUAD_VERT, DOWN_FRAG, quadAttr),
+      blur: compile(QUAD_VERT, BLUR_FRAG, quadAttr),
+      flare: compile(QUAD_VERT, FLARE_FRAG, quadAttr),
+      post: compile(QUAD_VERT, POST_FRAG, quadAttr),
+    };
+    quadBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    elBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, elBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, street.verts, gl.STATIC_DRAW);
+
+    heightTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, heightTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, street.perSide, 2, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, street.heights);
+    setFilter(gl.NEAREST);
+
+    // Lights add up past white, so the street is drawn in half-float colour where the device allows it.
+    hdr = false;
+    if (gl2) {
+      if (gl2.getExtension('EXT_color_buffer_float') || gl2.getExtension('EXT_color_buffer_half_float')) {
+        hdr = true;
+        halfType = gl2.HALF_FLOAT;
+      }
+    } else {
+      const half = gl.getExtension('OES_texture_half_float');
+      if (half && gl.getExtension('OES_texture_half_float_linear')) {
+        gl.getExtension('EXT_color_buffer_half_float');
+        hdr = true;
+        halfType = half.HALF_FLOAT_OES;
+      }
+    }
+    ok = true;
+  }
+
+  function makeTarget(w: number, h: number): Target | null {
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    setFilter(gl.LINEAR);
+    if (hdr && gl2) gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.RGBA16F, w, h, 0, gl2.RGBA, halfType, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, hdr ? halfType : gl.UNSIGNED_BYTE, null);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!complete) {
+      gl.deleteFramebuffer(fb);
+      gl.deleteTexture(tex);
+      return null;
+    }
+    return { tex, fb, w, h };
+  }
+
+  function makeTargets(sw: number, sh: number): void {
+    for (const t of targets) {
+      gl.deleteFramebuffer(t.fb);
+      gl.deleteTexture(t.tex);
+    }
+    targets = [];
+    const q4: [number, number] = [Math.ceil(sw / 4), Math.ceil(sh / 4)];
+    const q8: [number, number] = [Math.ceil(sw / 8), Math.ceil(sh / 8)];
+    for (const [w, h] of [[sw, sh], q4, q4, q8, q8]) {
+      const t = makeTarget(w, h);
+      if (!t && hdr) {
+        hdr = false; // half-float can't be drawn into here after all: start again in plain colour
+        return makeTargets(sw, sh);
+      }
+      if (!t) throw new Error('framebuffer');
+      targets.push(t);
+    }
+  }
+
+  // ── view and motion state ──
+  let W = 0; // CSS pixels
+  let H = 0;
+  let quality = 0;
+  let sceneScale = 1;
+  let outScale = 1;
+  let f = 1;
+  let vpX = 0;
+  let vpY = 0;
+
+  let targetHue: number | null = null;
   let hue = 322;
+  let tintAmt = 0;
   let calm = false;
-  let camZ = 40;
+  let camZ = 52;
   let speed = 30;
   let boost = 0;
   let dim = 0;
-  let t = 3;
+  let clock = 3; // seconds since start (for the camera sway)
+  let time = 3; // wraps every TIME_WRAP seconds (for car positions)
+  let rainPhase = 0;
   let mouse = 0;
   let mouseTarget = 0;
-  let camX = 0;
-  let lastCamX = 0;
+  let lastCamX = LANE;
   let lastScroll = window.scrollY;
   let raf = 0;
   let last = 0;
-  const drops: Drop[] = [];
+  let slow = 0;
+  let frames = 0;
+  // Automated test browsers draw without a graphics chip; don't let that lower the quality.
+  const tune = !navigator.webdriver;
 
   function resize() {
+    if (!ok) return;
     const w = cv.clientWidth;
     const h = cv.clientHeight;
     if (!w || !h) return;
-    const budget = 2_400_000;
-    const scale = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(budget / (w * h)));
-    cv.width = Math.round(w * scale);
-    cv.height = Math.round(h * scale);
-    ctx!.setTransform(cv.width / w, 0, 0, cv.height / h, 0, 0);
+    const q = QUALITY[quality];
+    let out = Math.min(window.devicePixelRatio || 1, q.dpr);
+    out = Math.min(out, Math.sqrt(2_200_000 / (w * h)));
+    cv.width = Math.round(w * out);
+    cv.height = Math.round(h * out);
+    sceneScale = Math.min(q.scene, Math.sqrt(1_000_000 / (w * h)));
+    outScale = cv.width / w;
+    makeTargets(Math.max(8, Math.round(w * sceneScale)), Math.max(8, Math.round(h * sceneScale)));
     W = w;
     H = h;
-    f = Math.max(w * 0.78, h * 0.62);
-    cx = w / 2;
-    hy = h * (w < 700 ? 0.5 : 0.53);
-    vignette = ctx!.createRadialGradient(cx, h * 0.5, Math.min(w, h) * 0.35, cx, h * 0.5, Math.hypot(w, h) * 0.62);
-    vignette.addColorStop(0, 'rgba(3,2,10,0)');
-    vignette.addColorStop(1, 'rgba(3,2,10,0.72)');
-    const count = w < 700 ? 90 : 170;
-    drops.length = 0;
-    const r = rng(5);
-    for (let i = 0; i < count; i++) drops.push({ x: r() * w, y: r() * h, d: 0.4 + r() * 0.6 });
-    if (reducedMotion) draw(0);
+    f = Math.max(w * 0.78, h * 0.45);
+    vpX = w / 2;
+    vpY = h * (1 - (w < 700 ? 0.5 : 0.53));
+    if (reducedMotion) render(0);
   }
 
   const onScroll = () => {
     const y = window.scrollY;
-    boost = Math.min(70, boost + Math.abs(y - lastScroll) * 0.07);
+    boost = Math.min(65, boost + Math.abs(y - lastScroll) * 0.065);
     lastScroll = y;
   };
   const onMove = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') mouseTarget = e.clientX / window.innerWidth - 0.5;
   };
 
-  function draw(dt: number) {
-    if (!W) return;
-    const g = ctx!;
-    // ── motion ──
+  function useQuad(p: Program) {
+    gl.useProgram(p.prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    for (let i = 1; i < 5; i++) gl.disableVertexAttribArray(i);
+  }
+  function bindTex(unit: number, tex: WebGLTexture | null) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+  }
+  function into(t: Target | null) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null);
+    if (t) gl.viewport(0, 0, t.w, t.h);
+    else gl.viewport(0, 0, cv.width, cv.height);
+  }
+  function pass(p: Program, src: Target, dst: Target, set: (u: Program['u']) => void) {
+    into(dst);
+    useQuad(p);
+    bindTex(0, src.tex);
+    gl.uniform1i(p.u.u_tex, 0);
+    set(p.u);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  /** Camera uniforms shared by the street programs. */
+  function camera(p: Program, w: number, h: number, k: number, cam: [number, number, number, number], pan: number) {
+    gl.uniform2f(p.u.u_res, w, h);
+    gl.uniform2f(p.u.u_vp, (vpX + pan) * k, vpY * k);
+    gl.uniform1f(p.u.u_f, f * k);
+    gl.uniform4f(p.u.u_cam, cam[0], cam[1], cam[2], cam[3]);
+  }
+
+  function step(dt: number) {
     const scrolled = clamp(window.scrollY / (window.innerHeight * 0.9), 0, 1);
-    const cruise = calm ? 17 : 36 - 18 * scrolled;
+    const cruise = calm ? 13 : 30 - 15 * scrolled;
     boost *= Math.exp(-dt * 2.2);
     speed += (cruise + boost - speed) * (1 - Math.exp(-dt * 2.5));
-    camZ += speed * dt;
-    t += dt;
+    camZ = (camZ + speed * dt) % LOOP;
+    clock += dt;
+    time = (time + dt) % TIME_WRAP;
+    rainPhase = (rainPhase + dt * (0.45 + speed * 0.05)) % 1000;
     dim += ((calm ? 0.55 : 0.6 * scrolled) - dim) * (1 - Math.exp(-dt * 4));
-    const dh = ((targetHue - hue + 540) % 360) - 180;
-    hue = (hue + dh * (1 - Math.exp(-dt * 2.5)) + 360) % 360;
+    if (targetHue != null) {
+      const dh = ((targetHue - hue + 540) % 360) - 180;
+      hue = (hue + dh * (1 - Math.exp(-dt * 2.5)) + 360) % 360;
+    }
+    tintAmt += ((targetHue != null ? 1 : 0) - tintAmt) * (1 - Math.exp(-dt * 2.5));
     mouse += (mouseTarget - mouse) * (1 - Math.exp(-dt * 3));
-    camX = -0.5 + Math.sin(t * 0.31) * 0.9 + Math.sin(t * 0.13) * 0.5 + mouse * 1.4;
+  }
+
+  function render(dt: number) {
+    if (!ok || !W || gl.isContextLost()) return;
+    const [S, A1, A2, B1, B2] = targets;
+    const k = sceneScale;
+    const still = reducedMotion;
+
+    // camera: drifts gently between lanes, leans into the drift, follows the mouse a little
+    // phones see a narrow slice, so their camera drives nearer the middle of the road
+    const lane = W < 700 ? LANE * 0.45 : LANE;
+    const camX = lane + Math.sin(clock * 0.31) * 0.35 + Math.sin(clock * 0.13) * 0.25 + mouse * 0.9;
     const drift = dt > 0 ? (camX - lastCamX) / dt : 0;
     lastCamX = camX;
-    const roll = clamp(-drift * 0.018 + Math.sin(t * 0.23) * 0.008, -0.035, 0.035);
-    const pan = Math.sin(t * 0.17) * 0.035 * f + mouse * 0.04 * f;
-    const vx = cx + pan;
+    const roll = clamp(-drift * 0.02 + Math.sin(clock * 0.23) * 0.006, -0.03, 0.03);
+    const camH = CAM_H + Math.sin(clock * 1.7) * 0.012 * (speed / 30);
+    const pan = Math.sin(clock * 0.17) * 0.02 * f + mouse * 0.035 * f;
+    const shutter = still ? 0 : 1 / 40;
+    const blurM = speed * shutter;
+    const cam: [number, number, number, number] = [camX, camH, camZ, roll];
+    const blur = Math.min(W * 0.6, H) * k * 0.009;
 
-    const haze = hslRgb(hue, 0.5, 0.15);
-    const glow = hslRgb(hue, 0.95, 0.6);
-    const X = (x: number, z: number) => vx + (f * (x - camX)) / z;
-    const Y = (y: number, z: number) => hy + (f * (CAM_H - y)) / z;
-    const fog = (z: number) => clamp((z - 30) / (FAR - 30), 0, 1) ** 0.9;
+    const tint = hslRgb(hue, 1, 0.6);
+    const haze = DEFAULT_HAZE.map((d, i) => d + (tint[i] * 0.16 - d) * tintAmt * 0.85);
+    const out = hdr ? 1 : 0.4;
 
-    g.globalCompositeOperation = 'source-over';
-    g.globalAlpha = 1;
+    // 1. street: sky, buildings, wet road
+    into(S);
+    gl.disable(gl.BLEND);
+    const bg = progs.bg;
+    useQuad(bg);
+    bindTex(0, heightTex);
+    gl.uniform1i(bg.u.u_heights, 0);
+    camera(bg, S.w, S.h, k, cam, pan);
+    gl.uniform3f(bg.u.u_haze, haze[0], haze[1], haze[2]);
+    gl.uniform4f(bg.u.u_street, FACADE, SEG, street.perSide, FAR);
+    gl.uniform2f(bg.u.u_blur, blur, 24);
+    gl.uniform1f(bg.u.u_mblur, blurM);
+    gl.uniform1f(bg.u.u_out, out);
+    gl.uniform1f(bg.u.u_loop, LOOP);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // ── sky ──
-    const sky = g.createLinearGradient(0, 0, 0, hy);
-    sky.addColorStop(0, '#04020b');
-    sky.addColorStop(0.6, rgb(mix([4, 2, 11], haze, 0.45)));
-    sky.addColorStop(1, rgb(mix(haze, glow, 0.25)));
-    g.fillStyle = sky;
-    g.fillRect(0, 0, W, H);
-
-    g.save();
-    g.translate(vx, hy);
-    g.rotate(roll);
-    g.translate(-vx, -hy);
-
-    const big = Math.max(W, H) * 1.6;
-    const halo = g.createRadialGradient(vx, hy, 0, vx, hy, big * 0.45);
-    halo.addColorStop(0, rgb(glow, 0.5));
-    halo.addColorStop(0.3, rgb(glow, 0.16));
-    halo.addColorStop(1, rgb(glow, 0));
-    g.fillStyle = halo;
-    g.fillRect(vx - big, hy - big, big * 2, big);
-
-    // Distant skyline at the end of the street.
-    const sw = Math.max(W, H) * 0.75;
-    const sh = (sw * street.skyline.height) / street.skyline.width;
-    g.globalAlpha = 0.95;
-    g.drawImage(street.skyline, vx - sw / 2, hy - sh + 1, sw, sh);
-    g.globalAlpha = 1;
-
-    // ── road ──
-    const road = g.createLinearGradient(0, hy, 0, H);
-    road.addColorStop(0, rgb(mix(haze, [6, 4, 16], 0.3)));
-    road.addColorStop(0.25, '#0a0618');
-    road.addColorStop(1, '#06040f');
-    g.fillStyle = road;
-    g.fillRect(vx - big, hy, big * 2, big);
-
-    // Sidewalks.
-    g.fillStyle = 'rgba(28,18,58,0.85)';
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(X(s * ROAD, NEAR), Y(0, NEAR));
-      g.lineTo(X(s * ROAD, FAR), Y(0, FAR));
-      g.lineTo(X(s * FACADE, FAR), Y(0, FAR));
-      g.lineTo(X(s * FACADE, NEAR), Y(0, NEAR));
-      g.fill();
+    // 2. every light, added on top
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    const el = progs.el;
+    gl.useProgram(el.prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, elBuf);
+    for (let i = 0; i < 5; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, FLOATS * 4, i * 16);
     }
+    camera(el, S.w, S.h, k, cam, pan);
+    gl.uniform4f(el.u.u_motion, time, speed, shutter, LOOP);
+    gl.uniform4f(el.u.u_lens, blur, 24, FAR, 0.035);
+    gl.uniform4f(el.u.u_tint, tint[0], tint[1], tint[2], tintAmt);
+    gl.uniform1f(el.u.u_out, out);
+    gl.drawArrays(gl.TRIANGLES, 0, street.count);
 
-    // Wet road: the sky glow and every light reflect in it.
-    g.globalCompositeOperation = 'lighter';
-    const sheen = g.createRadialGradient(vx, hy, 0, vx, hy, (H - hy) * 1.3);
-    sheen.addColorStop(0, rgb(glow, 0.35));
-    sheen.addColorStop(1, rgb(glow, 0));
-    g.save();
-    g.translate(vx, hy);
-    g.scale(0.35, 1);
-    g.translate(-vx, -hy);
-    g.fillStyle = sheen;
-    g.fillRect(vx - big, hy, big * 2, big);
-    g.restore();
+    // 3. poles and wires in front, as silhouettes
+    gl.blendFunc(gl.DST_COLOR, gl.ZERO);
+    const occ = progs.occ;
+    useQuad(occ);
+    camera(occ, S.w, S.h, k, cam, pan);
+    gl.uniform4f(occ.u.u_poles, POLE_X, POLE_SPAN, POLE_H, FAR * 0.8);
+    gl.uniform1f(occ.u.u_mblur, blurM);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
 
-    // Road markings.
-    const quad = (x1: number, x2: number, z1: number, z2: number) => {
-      g.moveTo(X(x1, z1), Y(0, z1));
-      g.lineTo(X(x2, z1), Y(0, z1));
-      g.lineTo(X(x2, z2), Y(0, z2));
-      g.lineTo(X(x1, z2), Y(0, z2));
-      g.closePath();
-    };
-    g.fillStyle = 'rgba(255,240,220,0.32)';
-    g.beginPath();
-    quad(-0.2, -0.08, NEAR, FAR);
-    quad(0.08, 0.2, NEAR, FAR);
-    quad(-ROAD - 0.12, -ROAD, NEAR, FAR);
-    quad(ROAD, ROAD + 0.12, NEAR, FAR);
-    for (const lx of [-3.5, 3.5]) {
-      for (let zw = Math.floor((camZ + NEAR) / 14) * 14; zw < camZ + FAR; zw += 14) {
-        const z1 = Math.max(zw - camZ, NEAR);
-        const z2 = zw - camZ + 6;
-        if (z2 > z1) quad(lx - 0.08, lx + 0.08, z1, z2);
-      }
-    }
-    for (let zw = Math.ceil((camZ + NEAR) / 160) * 160; zw < camZ + FAR; zw += 160) {
-      const z1 = Math.max(zw - camZ, NEAR);
-      const z2 = zw - camZ + 4.5;
-      for (let sx = -ROAD + 0.6; sx < ROAD - 0.5; sx += 1.1) if (z2 > z1) quad(sx, sx + 0.55, z1, z2);
-    }
-    g.fill();
+    // 4. glow: bright parts blurred at two sizes, plus sideways lens streaks
+    pass(progs.down, S, A1, (u) => {
+      gl.uniform2f(u.u_texel, 1 / S.w, 1 / S.h);
+      gl.uniform1f(u.u_thresh, 1.0 * out);
+    });
+    pass(progs.blur, A1, A2, (u) => gl.uniform2f(u.u_dir, 1 / A1.w, 0));
+    pass(progs.blur, A2, A1, (u) => gl.uniform2f(u.u_dir, 0, 1 / A1.h));
+    pass(progs.down, A1, B1, (u) => {
+      gl.uniform2f(u.u_texel, 1 / A1.w, 1 / A1.h);
+      gl.uniform1f(u.u_thresh, 0);
+    });
+    pass(progs.blur, B1, B2, (u) => gl.uniform2f(u.u_dir, 1 / B1.w, 0));
+    pass(progs.blur, B2, B1, (u) => gl.uniform2f(u.u_dir, 0, 1 / B1.h));
+    pass(progs.flare, A1, A2, (u) => gl.uniform2f(u.u_texel, 1 / A1.w, 1 / A1.h));
 
-    // Visible signs and buildings, nearest last.
-    const signs: { s: Sign; z: number }[] = [];
-    for (const s of street.signs) {
-      const z = wrap(s.z - camZ, LOOP, 2);
-      if (z > NEAR + 0.3 && z < FAR) signs.push({ s, z });
-    }
-    signs.sort((a, b) => b.z - a.z);
-
-    const flick = (s: Sign) => {
-      if (s.flicker < 0) return 1;
-      const n = Math.sin(Math.floor(t * 14 + s.flicker) * 12.9898) * 43758.5453;
-      return n - Math.floor(n) > 0.93 ? 0.3 : 1;
-    };
-
-    // Reflections of signs and lanterns on the wet road.
-    for (const { s, z } of signs) {
-      // Fainter close to the camera, so the foreground stays clean.
-      const a = (1 - fog(z)) * (s.lantern ? 0.4 : 0.3) * clamp(z / 18, 0.25, 1) * flick(s);
-      if (a <= 0.01) continue;
-      const k = f / z;
-      const pad = PAD * k;
-      const top = Y(-s.y + 0.2, z);
-      const height = (s.h + PAD * 2) * k * 1.5;
-      g.globalAlpha = a;
-      g.drawImage(s.sprite.refl, X(s.side * s.x, z) - (s.w * k) / 2 - pad, top - pad, s.w * k + pad * 2, height);
-    }
-
-    // Shop fronts reflected on the pavement.
-    for (const b of street.buildings) {
-      if (!b.shop) continue;
-      const z1 = Math.max(wrap(b.z - camZ, LOOP, 25), NEAR);
-      const z2 = Math.min(wrap(b.z - camZ, LOOP, 25) + b.len, FAR);
-      if (z2 <= z1) continue;
-      g.globalAlpha = (1 - fog(z1)) * 0.14;
-      g.fillStyle = b.shop;
-      const x = b.side * (b.x - 0.05);
-      g.beginPath();
-      g.moveTo(X(x, z1), Y(0, z1));
-      g.lineTo(X(x, z2), Y(0, z2));
-      g.lineTo(X(x * 0.82, z2), Y(-1.6, z2));
-      g.lineTo(X(x * 0.82, z1), Y(-1.6, z1));
-      g.fill();
-    }
-
-    // Light trails from traffic, with their reflections.
-    for (const tr of street.trails) {
-      const zHead = wrap(tr.z - camZ * tr.rel, TRAIL_LOOP, 70);
-      const z1 = Math.max(zHead, NEAR);
-      const z2 = Math.min(zHead + tr.len, FAR);
-      if (z2 <= z1) continue;
-      const fade = (1 - fog(z1)) * clamp((z1 - 4) / 14, 0, 1);
-      for (const off of [-0.72, 0.72]) {
-        const x = tr.x + off;
-        for (const [y, thick, alpha] of [
-          [0.7, 0.07, 1],
-          [0.7, 0.24, 0.16],
-          [-0.7, 0.1, 0.32],
-        ] as const) {
-          const grad = g.createLinearGradient(X(x, z1), Y(y, z1), X(x, z2), Y(y, z2));
-          grad.addColorStop(0, rgb(tr.color, alpha * fade));
-          grad.addColorStop(1, rgb(tr.color, 0));
-          g.globalAlpha = 1;
-          g.fillStyle = grad;
-          g.beginPath();
-          g.moveTo(X(x, z1), Y(y + thick, z1));
-          g.lineTo(X(x, z2), Y(y + thick * 0.3, z2));
-          g.lineTo(X(x, z2), Y(y - thick * 0.3, z2));
-          g.lineTo(X(x, z1), Y(y - thick, z1));
-          g.fill();
-        }
-      }
-    }
-
-    // ── buildings ──
-    g.globalCompositeOperation = 'source-over';
-    const visible: { b: Building; z: number }[] = [];
-    for (const b of street.buildings) {
-      const z = wrap(b.z - camZ, LOOP, 25);
-      if (z + b.len > NEAR && z < FAR) visible.push({ b, z });
-    }
-    visible.sort((a, b) => b.z - a.z);
-    for (const { b, z } of visible) {
-      const z1 = Math.max(z, NEAR);
-      const z2 = Math.min(z + b.len, FAR);
-      const x = b.side * b.x;
-      const fogNear = fog(z1);
-      const body = mix(b.color, haze, fog((z1 + z2) / 2) * 0.85);
-      g.globalAlpha = 1;
-      g.globalCompositeOperation = 'source-over';
-      // End wall facing the camera.
-      if (z >= NEAR) {
-        g.fillStyle = rgb(mix(body, [0, 0, 0], 0.25));
-        g.fillRect(X(x, z), Y(b.h, z), X(x + b.side * 30, z) - X(x, z), Y(0, z) - Y(b.h, z));
-      }
-      // Front of the building along the street.
-      g.fillStyle = rgb(body);
-      g.beginPath();
-      g.moveTo(X(x, z1), Y(0, z1));
-      g.lineTo(X(x, z2), Y(0, z2));
-      g.lineTo(X(x, z2), Y(b.h, z2));
-      g.lineTo(X(x, z1), Y(b.h, z1));
-      g.fill();
-      if (fogNear > 0.97) continue;
-      // Lit windows.
-      g.globalAlpha = (1 - fogNear) * 0.85;
-      for (const win of b.windows) {
-        if (!win.cells.length) continue;
-        g.fillStyle = win.color;
-        g.beginPath();
-        for (let i = 0; i < win.cells.length; i += 2) {
-          const w1 = z + win.cells[i];
-          const w2 = w1 + 1.25;
-          if (w1 < NEAR || w2 > FAR) continue;
-          const y = win.cells[i + 1];
-          g.moveTo(X(x, w1), Y(y, w1));
-          g.lineTo(X(x, w2), Y(y, w2));
-          g.lineTo(X(x, w2), Y(y + 1.5, w2));
-          g.lineTo(X(x, w1), Y(y + 1.5, w1));
-          g.closePath();
-        }
-        g.fill();
-      }
-      // Glowing shop front and a neon strip above it.
-      g.globalCompositeOperation = 'lighter';
-      if (b.shop) {
-        const s1 = Math.max(z + 0.4, NEAR);
-        const s2 = Math.min(z + b.len - 0.4, FAR);
-        if (s2 > s1) {
-          g.globalAlpha = (1 - fogNear) * 0.38;
-          g.fillStyle = b.shop;
-          g.beginPath();
-          g.moveTo(X(x, s1), Y(0, s1));
-          g.lineTo(X(x, s2), Y(0, s2));
-          g.lineTo(X(x, s2), Y(3.1, s2));
-          g.lineTo(X(x, s1), Y(3.1, s1));
-          g.fill();
-        }
-      }
-      if (b.strip) {
-        const { y, color } = b.strip;
-        for (const [thick, alpha] of [
-          [0.08, 1],
-          [0.5, 0.2],
-        ] as const) {
-          g.globalAlpha = (1 - fogNear) * alpha;
-          g.fillStyle = color;
-          g.beginPath();
-          g.moveTo(X(x, z1), Y(y - thick, z1));
-          g.lineTo(X(x, z2), Y(y - thick, z2));
-          g.lineTo(X(x, z2), Y(y + thick, z2));
-          g.lineTo(X(x, z1), Y(y + thick, z1));
-          g.fill();
-        }
-      }
-    }
-
-    // ── signs and lanterns ──
-    g.globalCompositeOperation = 'source-over';
-    for (const { s, z } of signs) {
-      const a = (1 - fog(z)) * flick(s);
-      if (a <= 0.01) continue;
-      const k = f / z;
-      const pad = PAD * k;
-      g.globalAlpha = a;
-      g.drawImage(
-        s.sprite.img,
-        X(s.side * s.x, z) - (s.w * k) / 2 - pad,
-        Y(s.y + s.h, z) - pad,
-        s.w * k + pad * 2,
-        s.h * k + pad * 2,
-      );
-    }
-
-    // ── power poles and overhead wires ──
-    g.globalAlpha = 1;
-    g.strokeStyle = 'rgba(4,2,10,0.9)';
-    g.lineCap = 'round';
-    const poleX = ROAD + 0.45;
-    const poles: number[] = [];
-    for (let zw = Math.ceil((camZ + NEAR) / 36) * 36 - 36; zw < camZ + FAR; zw += 36) poles.push(zw - camZ);
-    for (const s of [-1, 1]) {
-      for (const pz of poles) {
-        if (pz < NEAR + 0.5) continue;
-        g.lineWidth = Math.max(1, (f * 0.26) / pz);
-        g.beginPath();
-        g.moveTo(X(s * poleX, pz), Y(0, pz));
-        g.lineTo(X(s * poleX, pz), Y(10.6, pz));
-        g.stroke();
-      }
-    }
-    g.lineWidth = 1.2;
-    g.beginPath();
-    for (let i = 0; i < poles.length - 1; i++) {
-      const a = Math.max(poles[i], NEAR + 0.3);
-      const b = poles[i + 1];
-      if (b <= a) continue;
-      const m = (a + b) / 2;
-      for (const s of [-1, 1]) {
-        for (const wy of [10.2, 9.5]) {
-          g.moveTo(X(s * poleX, a), Y(wy, a));
-          g.quadraticCurveTo(X(s * poleX, m), Y(wy - 1.6, m), X(s * poleX, b), Y(wy, b));
-        }
-      }
-      if (i % 2 === 1 && poles[i + 1] > 2) {
-        const pz = poles[i + 1];
-        g.moveTo(X(-poleX, pz), Y(10.2, pz));
-        g.quadraticCurveTo(X(0, pz), Y(7.9, pz), X(poleX, pz), Y(10.2, pz));
-      }
-    }
-    g.stroke();
-
-    g.restore();
-
-    // ── rain, streaking outwards with speed ──
-    g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = 1;
-    g.strokeStyle = 'rgba(205,195,255,0.28)';
-    g.lineWidth = 1;
-    g.beginPath();
-    const warp = speed * 0.028;
-    for (const d of drops) {
-      const vxD = (d.x - vx) * warp * d.d;
-      const vyD = (d.y - hy) * warp * d.d + 420 * d.d;
-      d.x += vxD * dt;
-      d.y += vyD * dt;
-      if (d.y > H + 20 || d.x < -20 || d.x > W + 20) {
-        d.x = vx + (Math.random() - 0.5) * W * 0.9;
-        d.y = Math.random() * H * 0.7;
-      }
-      const len = 0.035;
-      g.moveTo(d.x, d.y);
-      g.lineTo(d.x - vxD * len, d.y - vyD * len);
-    }
-    g.stroke();
-
-    // ── finishing ──
-    g.globalCompositeOperation = 'source-over';
-    if (vignette) {
-      g.fillStyle = vignette;
-      g.fillRect(0, 0, W, H);
-    }
-    if (dim > 0.005) {
-      g.fillStyle = `rgba(8,5,20,${dim})`;
-      g.fillRect(0, 0, W, H);
-    }
+    // 5. final picture
+    into(null);
+    const post = progs.post;
+    useQuad(post);
+    bindTex(0, S.tex);
+    bindTex(1, A1.tex);
+    bindTex(2, B1.tex);
+    bindTex(3, A2.tex);
+    gl.uniform1i(post.u.u_scene, 0);
+    gl.uniform1i(post.u.u_bloom, 1);
+    gl.uniform1i(post.u.u_bloom2, 2);
+    gl.uniform1i(post.u.u_flare, 3);
+    gl.uniform2f(post.u.u_res, cv.width, cv.height);
+    gl.uniform2f(post.u.u_vp, (vpX + pan) * outScale, vpY * outScale);
+    gl.uniform1f(post.u.u_inv, 1 / out);
+    gl.uniform1f(post.u.u_time, time);
+    gl.uniform3f(post.u.u_rain, rainPhase, clamp(0.12 + speed / 110, 0.12, 0.75), still ? 0 : 1);
+    gl.uniform1f(post.u.u_dim, dim);
+    gl.uniform1f(post.u.u_exposure, 1.1);
+    gl.uniform3f(post.u.u_night, NIGHT[0], NIGHT[1], NIGHT[2]);
+    gl.uniform3f(post.u.u_flareTint, 0.22, 0.28, 0.6);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   function frame(now: number) {
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
-    draw(dt);
+    step(dt);
+    render(dt);
+    // Step the quality down on devices that can't keep up
+    if (tune && dt > 0) {
+      frames++;
+      if (dt > 1 / 40) slow++;
+      if (frames >= 90) {
+        if (slow > 45 && quality < QUALITY.length - 1) {
+          quality++;
+          resize();
+        }
+        frames = 0;
+        slow = 0;
+      }
+    }
     raf = requestAnimationFrame(frame);
   }
 
+  function start() {
+    try {
+      init();
+      resize();
+    } catch (err) {
+      console.warn('Street background unavailable:', err);
+      ok = false;
+      cv.classList.add('neon-street--flat');
+      return false;
+    }
+    if (!reducedMotion) raf = requestAnimationFrame(frame);
+    return true;
+  }
+
+  const onLost = (e: Event) => {
+    e.preventDefault();
+    ok = false;
+    cancelAnimationFrame(raf);
+  };
+  const onRestored = () => {
+    targets = [];
+    last = 0;
+    start();
+  };
+
+  if (!start()) return noop;
   const ro = new ResizeObserver(resize);
   ro.observe(cv);
-  resize();
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('pointermove', onMove, { passive: true });
-  if (!reducedMotion) raf = requestAnimationFrame(frame);
+  cv.addEventListener('webglcontextlost', onLost);
+  cv.addEventListener('webglcontextrestored', onRestored);
 
   return {
     setHue(h) {
-      targetHue = h ?? 322;
+      targetHue = h;
       if (reducedMotion) {
-        hue = targetHue;
-        draw(0);
+        if (h != null) hue = h;
+        tintAmt = h != null ? 1 : 0;
+        render(0);
       }
     },
     setCalm(c) {
       calm = c;
       if (reducedMotion) {
         dim = c ? 0.55 : 0;
-        draw(0);
+        render(0);
       }
     },
     stop() {
@@ -869,6 +765,8 @@ export function startNeonStreet(cv: HTMLCanvasElement, reducedMotion: boolean): 
       ro.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pointermove', onMove);
+      cv.removeEventListener('webglcontextlost', onLost);
+      cv.removeEventListener('webglcontextrestored', onRestored);
     },
   };
 }

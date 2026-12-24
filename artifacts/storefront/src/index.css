@@ -313,6 +313,13 @@
   height: 100lvh;
   pointer-events: none;
 }
+/* Devices without WebGL get a still glow instead of the street */
+.neon-street--flat {
+  background:
+    radial-gradient(60% 40% at 50% 47%, rgba(255, 79, 163, 0.28), transparent 70%),
+    radial-gradient(90% 60% at 50% 55%, rgba(122, 60, 200, 0.22), transparent 75%),
+    #0a0618;
+}
 
 /* Glow in the product's own colour (set --glow on the element) */
 .glow-card {
