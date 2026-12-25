@@ -24,9 +24,9 @@ export const SITE = {
    */
   home: {
     /**
-     * The two floating boxes above "Season 1". Each shows one design with a
-     * SHOP NOW button that opens it. These stay even when sold out; the
-     * button then opens the category instead. "bloodhound" is the Bloodhound
+     * The two floating boxes above "Season 1", labelled ELBOW WRAPS and
+     * WRIST WRAPS. Each shows one design (kept even when sold out) and its
+     * SHOP NOW button opens the category. "bloodhound" is the Bloodhound
      * elbow wrap, "limitless-energy" the Red Oni wrist wrap.
      */
     heroElbow: 'bloodhound',

@@ -177,9 +177,9 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
 
 /**
  * A photo box that floats gently up and down, glows in the photo's own colour
- * and catches a sweep of light now and then. Its SHOP NOW button opens that
- * design (or its category while the design is sold out). The box takes the
- * photo's exact shape, so nothing is cut off.
+ * and catches a sweep of light now and then. It is labelled with its category
+ * ("ELBOW WRAPS", "WRIST WRAPS") and its SHOP NOW button opens that category.
+ * The box takes the photo's exact shape, so nothing is cut off.
  */
 function FloatBox({
   slug,
@@ -209,7 +209,6 @@ function FloatBox({
   const aspect = product ? photoAspect(product, photo, TALL) : TALL;
   const tint = useImageTint(photo) ?? `rgb(${ACCENT_STYLES[category.accent].rgb})`;
   const motion = { '--tilt': `${tilt}deg`, animationDelay: `${bobDelay}s` } as CSSProperties;
-  const href = product?.availableForSale ? `/products/${product.handle}` : `/category/${slug}`;
 
   return (
     // Outer: flies in. Middle: follows the mouse. Inner: floats.
@@ -221,10 +220,10 @@ function FloatBox({
         <div className="float-bob" style={motion}>
           {product && photo ? (
             <Link
-              href={href}
+              href={`/category/${slug}`}
               className="group relative block"
               data-testid={`float-${slug}`}
-              aria-label={`Shop ${product.title}`}
+              aria-label={`Shop ${category.name}`}
             >
               <span
                 className="sheen relative block overflow-hidden rounded-[20px] bg-plum md:rounded-[24px]"
@@ -239,6 +238,17 @@ function FloatBox({
                   fetchPriority="high"
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
                 />
+                {/* Category name painted across the top of the photo */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/70 to-transparent px-2 pb-8 pt-3 text-center font-paint text-[clamp(17px,2.7vw,36px)] uppercase leading-none tracking-wide md:pt-5"
+                  style={{
+                    color: `rgb(${ACCENT_STYLES[category.accent].rgb})`,
+                    textShadow: `0 2px 10px rgba(0,0,0,0.9), 0 0 24px rgba(${ACCENT_STYLES[category.accent].rgb},0.45)`,
+                  }}
+                >
+                  {category.name}
+                </span>
               </span>
               <span
                 aria-hidden="true"
