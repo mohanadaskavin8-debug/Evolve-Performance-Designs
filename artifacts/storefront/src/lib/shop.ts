@@ -33,6 +33,15 @@ export function pickProduct(
 }
 
 /**
+ * The owner's own pick for a showcase spot (the hero boxes): that exact
+ * design even while it is sold out, so the spot never changes by surprise.
+ * Falls back like pickProduct when the handle doesn't exist.
+ */
+export function pickShowcase(products: ShopProduct[], handle: string | undefined): ShopProduct | undefined {
+  return products.find((p) => p.handle === handle && !!p.imageUrl) ?? pickProduct(products, handle);
+}
+
+/**
  * The product photo whose shape best fits a frame that is filled edge to
  * edge (frame width ÷ height), so as little as possible is cropped. A wrist
  * wrap's tall "rolled up" shot goes in tall frames and its wide "laid flat"

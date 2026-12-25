@@ -6,7 +6,15 @@ import {
   type ShopProduct,
 } from '@workspace/api-client-react';
 import { ACCENT_STYLES, getCategory, type CategoryDef, type CategorySlug } from '@/lib/categories';
-import { fromPrice, photoAspect, photoFor, pickProduct, productsInCategory, useAllProducts } from '@/lib/shop';
+import {
+  fromPrice,
+  photoAspect,
+  photoFor,
+  pickProduct,
+  pickShowcase,
+  productsInCategory,
+  useAllProducts,
+} from '@/lib/shop';
 import { useImageTint } from '@/lib/tint';
 import { getProductImage } from '@/lib/utils';
 import { SITE } from '@/content/site';
@@ -106,29 +114,31 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
         }}
       />
 
-      {/* Two floating boxes, one per category. The right one sits a little lower. */}
+      {/* Two floating boxes, one per category. The right one sits a little lower
+          (on phones they overlap a little, like a fanned pair of cards). */}
       <div
         ref={stageRef}
-        className="relative mx-auto flex max-w-[880px] items-start justify-center gap-4 [perspective:1400px] md:gap-16"
+        className="relative mx-auto flex max-w-[1000px] items-start justify-center [perspective:1400px] md:gap-20"
       >
         <FloatBox
           slug="elbow-wraps"
-          product={pickProduct(elbows, SITE.home.heroElbow)}
+          product={pickShowcase(elbows, SITE.home.heroElbow)}
           loading={loading}
           tilt={-6}
           delay={0.15}
           bobDelay={0}
           depth={20}
+          className="z-10 md:z-auto"
         />
         <FloatBox
           slug="wrist-wraps"
-          product={pickProduct(wraps, SITE.home.heroWrist)}
+          product={pickShowcase(wraps, SITE.home.heroWrist)}
           loading={loading}
           tilt={6}
           delay={0.35}
           bobDelay={-3.4}
           depth={32}
-          className="mt-10 md:mt-12"
+          className="-ml-[4%] mt-10 md:ml-0 md:mt-10"
         />
       </div>
 
@@ -167,8 +177,9 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
 
 /**
  * A photo box that floats gently up and down, glows in the photo's own colour
- * and catches a sweep of light now and then. It opens the category. The box
- * takes the photo's exact shape, so nothing is cut off.
+ * and catches a sweep of light now and then. Its SHOP NOW button opens that
+ * design (or its category while the design is sold out). The box takes the
+ * photo's exact shape, so nothing is cut off.
  */
 function FloatBox({
   slug,
@@ -198,14 +209,23 @@ function FloatBox({
   const aspect = product ? photoAspect(product, photo, TALL) : TALL;
   const tint = useImageTint(photo) ?? `rgb(${ACCENT_STYLES[category.accent].rgb})`;
   const motion = { '--tilt': `${tilt}deg`, animationDelay: `${bobDelay}s` } as CSSProperties;
+  const href = product?.availableForSale ? `/products/${product.handle}` : `/category/${slug}`;
 
   return (
     // Outer: flies in. Middle: follows the mouse. Inner: floats.
-    <div className={`cine-in relative w-[47%] max-w-[340px] ${className}`} style={{ animationDelay: `${delay}s` }}>
+    <div
+      className={`cine-in relative w-[52%] shrink-0 md:w-[47%] md:max-w-[min(420px,46vh)] ${className}`}
+      style={{ animationDelay: `${delay}s` }}
+    >
       <div data-depth={depth} className="transition-transform duration-200 ease-out will-change-transform">
         <div className="float-bob" style={motion}>
           {product && photo ? (
-            <Link href={`/category/${slug}`} className="group relative block" data-testid={`float-${slug}`}>
+            <Link
+              href={href}
+              className="group relative block"
+              data-testid={`float-${slug}`}
+              aria-label={`Shop ${product.title}`}
+            >
               <span
                 className="sheen relative block overflow-hidden rounded-[20px] bg-plum md:rounded-[24px]"
                 style={{
@@ -221,9 +241,10 @@ function FloatBox({
                 />
               </span>
               <span
-                className={`absolute -bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-bold shadow-[0_8px_24px_rgba(0,0,0,0.4)] md:-bottom-5 md:px-5 md:py-2.5 md:text-[17px] ${ACCENT_STYLES[category.accent].chip}`}
+                aria-hidden="true"
+                className={`absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-5 py-2 font-paint text-[17px] leading-none tracking-wide shadow-[0_10px_30px_rgba(0,0,0,0.5)] transition-transform duration-200 group-hover:scale-110 md:-bottom-6 md:px-8 md:py-3.5 md:text-[24px] ${ACCENT_STYLES[category.accent].chip}`}
               >
-                {category.name} →
+                SHOP NOW
               </span>
             </Link>
           ) : (
@@ -237,7 +258,7 @@ function FloatBox({
       {/* Coloured light on the "floor", shrinking as the box rises */}
       <div
         aria-hidden="true"
-        className="float-shadow mx-auto mt-7 h-5 w-[80%] rounded-[50%] blur-xl"
+        className="float-shadow mx-auto mt-8 h-5 w-[80%] rounded-[50%] blur-xl"
         style={{ background: tint, animationDelay: `${bobDelay}s` }}
       />
     </div>

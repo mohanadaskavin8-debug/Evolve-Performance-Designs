@@ -24,12 +24,13 @@ export const SITE = {
    */
   home: {
     /**
-     * The two floating boxes above "Season 1". Each shows one design and opens
-     * its category. "silent-volt" is the Silent Volt elbow wrap, "soccer" the
-     * VC Drift wrist wrap.
+     * The two floating boxes above "Season 1". Each shows one design with a
+     * SHOP NOW button that opens it. These stay even when sold out; the
+     * button then opens the category instead. "bloodhound" is the Bloodhound
+     * elbow wrap, "limitless-energy" the Red Oni wrist wrap.
      */
-    heroElbow: 'silent-volt',
-    heroWrist: 'soccer',
+    heroElbow: 'bloodhound',
+    heroWrist: 'limitless-energy',
     /**
      * Photos for the three "Pick your gear" panels. "midnight-assassin" is
      * Knights Demise, "hellbound" is Blast Off, "creed-copy" is Komodo Dragon.
