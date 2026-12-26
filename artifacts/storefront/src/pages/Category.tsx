@@ -1,6 +1,8 @@
 import { Link, useRoute } from 'wouter';
 import { ACCENT_STYLES, CATEGORIES, getCategory } from '@/lib/categories';
 import { fromPrice, joinList, productsInCategory, shortSize, sizesOffered, useAllProducts } from '@/lib/shop';
+import { percentLabel, useSale } from '@/lib/sale';
+import { SITE } from '@/content/site';
 import { PageIntro } from '@/components/PageIntro';
 import { ProductGrid } from '@/components/ProductGrid';
 import NotFound from '@/pages/not-found';
@@ -9,18 +11,24 @@ export default function Category() {
   const [, params] = useRoute('/category/:slug');
   const category = getCategory(params?.slug);
   const { data, isLoading, isError } = useAllProducts();
+  const sale = useSale();
 
   if (!category) return <NotFound />;
 
   const products = productsInCategory(data?.products ?? [], category.slug);
   const others = CATEGORIES.filter((c) => c.slug !== category.slug);
-  const price = fromPrice(products);
+  const price = fromPrice(products, sale);
   const sizes = sizesOffered(products).map(shortSize);
 
   return (
     <div>
       <PageIntro title={category.name} intro={category.intro} accent={category.accent} crumbs={[['/', 'Home']]}>
         <div className="flex flex-wrap gap-2.5">
+          {sale.active && (
+            <span className="chip bg-night/85 font-paint tracking-wide text-gold ring-1 ring-gold/40">
+              {SITE.sale.badge} · {percentLabel(sale)} OFF
+            </span>
+          )}
           {!isLoading && products.length > 0 && <span className="chip">{products.length} designs</span>}
           {price && <span className={`chip ${ACCENT_STYLES[category.accent].chip}`}>From {price}</span>}
           {sizes.length > 1 && <span className="chip">Sizes {joinList(sizes)}</span>}

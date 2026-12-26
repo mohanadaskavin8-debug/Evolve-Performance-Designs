@@ -199,7 +199,10 @@ export async function createFreeItemCode(
           value: { discountAmount: { amount: (opts.amountCents / 100).toFixed(2), appliesOnEachItem: false } },
           items: { products: { productVariantsToAdd: [opts.variantId] } },
         },
-        combinesWith: { orderDiscounts: false, productDiscounts: false, shippingDiscounts: true },
+        // Combines with order discounts so a store-wide sale (an automatic
+        // "Amount off order" discount) still applies to the rest of the cart:
+        // the free item comes off first, then the sale's percentage.
+        combinesWith: { orderDiscounts: true, productDiscounts: false, shippingDiscounts: true },
       },
     },
   );

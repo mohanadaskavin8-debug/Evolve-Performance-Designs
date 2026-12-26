@@ -18,6 +18,8 @@ import {
 import { useImageTint } from '@/lib/tint';
 import { getProductImage } from '@/lib/utils';
 import { SITE } from '@/content/site';
+import { useSale } from '@/lib/sale';
+import { SaleSticker } from '@/components/Sale';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { shopifySized } from '@/components/ProductPhoto';
 import { KanjiMark } from '@/components/KanjiMark';
@@ -152,6 +154,8 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
           drips={4}
           className="absolute -bottom-[0.3em] left-[4%] -z-10 h-[0.5em] w-[94%]"
         />
+        {/* During a sale, a "20% OFF" sticker slapped on the piece */}
+        <SaleSticker className="-right-[0.25em] -top-[0.85em] h-[1.05em] w-[1.05em] md:-right-[1.05em] md:-top-[0.02em] md:h-[1.1em] md:w-[1.1em]" />
       </h1>
       <p
         className="fade-in mt-8 font-display text-[clamp(17px,2.4vw,30px)] text-paper/85 md:mt-10"
@@ -379,7 +383,7 @@ function CategorySign({
 }) {
   const accent = ACCENT_STYLES[category.accent];
   const count = products.length;
-  const price = fromPrice(products);
+  const price = fromPrice(products, useSale());
   // The wide "laid flat" shot, in a box of exactly its shape.
   const photo = art ? photoFor(art, WIDE) : null;
   const aspect = art ? photoAspect(art, photo, WIDE) : WIDE;

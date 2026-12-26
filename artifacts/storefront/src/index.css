@@ -287,6 +287,25 @@
 .accent-ring:hover { box-shadow: 0 0 70px color-mix(in srgb, var(--accent) 35%, transparent); }
 .accent-ring:hover::after { box-shadow: inset 0 0 0 3px var(--accent); }
 
+/* Sale sticker on the hero: slaps on, then pulses gently */
+@keyframes sticker-slap {
+  0% { opacity: 0; transform: scale(2.6) rotate(-40deg); }
+  60% { opacity: 1; transform: scale(0.92) rotate(-9deg); }
+  80% { transform: scale(1.05) rotate(-13deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-12deg); }
+}
+@keyframes sticker-pulse {
+  0%, 100% { transform: scale(1) rotate(-12deg); }
+  50% { transform: scale(1.06) rotate(-9deg); }
+}
+.sale-sticker {
+  opacity: 0;
+  transform: rotate(-12deg);
+  animation:
+    sticker-slap 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) var(--sticker-delay, 1.5s) forwards,
+    sticker-pulse 3.2s ease-in-out calc(var(--sticker-delay, 1.5s) + 0.6s) infinite;
+}
+
 /* Endless marquee rows (content is duplicated, so -50% loops seamlessly) */
 @keyframes marquee {
   to { transform: translateX(-50%); }
@@ -431,5 +450,6 @@ textarea:focus-visible,
   .float-shadow,
   .sheen::after { animation: none !important; }
   .animate-marquee { animation: none !important; }
+  .sale-sticker { animation: none !important; opacity: 1 !important; transform: rotate(-12deg) !important; }
   .marquee { overflow-x: auto; }
 }

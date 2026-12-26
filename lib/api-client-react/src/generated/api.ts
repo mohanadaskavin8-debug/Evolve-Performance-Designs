@@ -35,7 +35,8 @@ import type {
   ShopCollectionDetail,
   ShopProduct,
   ShopProductDetail,
-  ShopProductList
+  ShopProductList,
+  ShopSale
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -522,6 +523,84 @@ export function useGetShopCollectionByHandle<TData = Awaited<ReturnType<typeof g
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetShopCollectionByHandleQueryOptions(handle,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetShopSaleUrl = () => {
+
+
+
+
+  return `/api/shop/sale`
+}
+
+/**
+ * Never fails: when Shopify can't be asked the answer is "no sale", so the site shows normal prices. Cached for a few minutes.
+ * @summary Store-wide sale (an automatic percentage discount running in Shopify)
+ */
+export const getShopSale = async ( options?: Parameters<typeof customFetch>[1]): Promise<ShopSale> => {
+
+  return customFetch<ShopSale>(getGetShopSaleUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetShopSaleQueryKey = () => {
+    return [
+    `/api/shop/sale`
+    ] as const;
+    }
+
+
+export const getGetShopSaleQueryOptions = <TData = Awaited<ReturnType<typeof getShopSale>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopSale>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetShopSaleQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getShopSale>>> = ({ signal }) => getShopSale({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getShopSale>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetShopSaleQueryResult = NonNullable<Awaited<ReturnType<typeof getShopSale>>>
+export type GetShopSaleQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Store-wide sale (an automatic percentage discount running in Shopify)
+ */
+
+export function useGetShopSale<TData = Awaited<ReturnType<typeof getShopSale>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getShopSale>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetShopSaleQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

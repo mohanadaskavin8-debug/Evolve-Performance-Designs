@@ -4,9 +4,11 @@ import type { ShopProduct } from '@workspace/api-client-react';
 import { categorizeProduct, getCategory } from '@/lib/categories';
 import { useImageTint } from '@/lib/tint';
 import { useAddToCart } from '@/lib/cart';
-import { hasRealOptions, priceLabel, shortSize } from '@/lib/shop';
+import { hasRealOptions, shortSize } from '@/lib/shop';
+import { useSale } from '@/lib/sale';
 import { getProductImage } from '@/lib/utils';
 import { ProductPhoto } from '@/components/ProductPhoto';
+import { CardPrice, OnSaleTag } from '@/components/Sale';
 
 export function ProductCard({ product, priority = false }: { product: ShopProduct; priority?: boolean }) {
   const category = getCategory(categorizeProduct(product));
@@ -14,6 +16,7 @@ export function ProductCard({ product, priority = false }: { product: ShopProduc
   const tint = useImageTint(product.imageUrl);
   const href = `/products/${product.handle}`;
   const soldOut = !product.availableForSale;
+  const sale = useSale();
   // The box takes the main photo's own shape, so the photo fills it exactly.
   // On hover it swaps to the second photo only when that has the same shape;
   // otherwise the photo just zooms in a little.
@@ -41,13 +44,14 @@ export function ProductCard({ product, priority = false }: { product: ShopProduc
           />
         </Link>
         {soldOut && <span className="chip absolute left-3 top-3 bg-night/80 text-paper">Sold out</span>}
+        {sale.active && <OnSaleTag className="absolute right-2.5 top-2.5 md:right-3 md:top-3" />}
         {!soldOut && <QuickAdd product={product} />}
       </div>
 
       <Link href={href} className="flex flex-1 flex-col gap-1.5 p-3.5 md:p-5">
         <h3 className="font-display text-[15px] leading-tight md:text-lg">{product.title}</h3>
         <p className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-          <span className="whitespace-nowrap font-bold text-gold">{priceLabel(product)}</span>
+          <CardPrice product={product} />
           <span className="text-sm text-haze">{category?.name}</span>
         </p>
       </Link>

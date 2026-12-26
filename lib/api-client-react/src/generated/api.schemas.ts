@@ -126,6 +126,8 @@ export interface ShopCartLine {
   lineTotalInCents: number;
   /** Line total before discounts (equal to lineTotalInCents when none apply) */
   originalLineTotalInCents: number;
+  /** How much of this line's discount is a sale Shopify applied by itself (the rest is codes, e.g. rewards) */
+  automaticDiscountInCents: number;
   /** @nullable */
   imageUrl?: string | null;
 }
@@ -134,6 +136,11 @@ export interface ShopCartDiscountCode {
   code: string;
   /** False when the code doesn't match anything in the cart */
   applicable: boolean;
+}
+
+export interface ShopCartAutomaticDiscount {
+  title: string;
+  amountInCents: number;
 }
 
 export interface ShopCart {
@@ -150,8 +157,28 @@ export interface ShopCart {
   totalQuantity: number;
   /** Products after product discounts, before shipping and tax */
   subtotalInCents: number;
+  /** Products after every discount (product and whole-cart), before shipping and tax */
+  totalInCents: number;
   lines: ShopCartLine[];
   discountCodes: ShopCartDiscountCode[];
+  /** Sales Shopify applied by itself, grouped by discount title */
+  automaticDiscounts: ShopCartAutomaticDiscount[];
+  /** Total taken off by discount codes (e.g. rewards) */
+  codeDiscountInCents: number;
+}
+
+export interface ShopSale {
+  active: boolean;
+  /**
+     * Percentage off everything, e.g. 20
+     * @nullable
+     */
+  percentOff: number | null;
+  /**
+     * The discount's title in Shopify
+     * @nullable
+     */
+  title: string | null;
 }
 
 export interface RewardsProgram {

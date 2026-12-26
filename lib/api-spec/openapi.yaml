@@ -204,6 +204,23 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  # ── Shop: sale ───────────────────────────────────────────────────────────────
+  /shop/sale:
+    get:
+      operationId: getShopSale
+      tags: [shop]
+      summary: Store-wide sale (an automatic percentage discount running in Shopify)
+      description: >-
+        Never fails: when Shopify can't be asked the answer is "no sale", so the
+        site shows normal prices. Cached for a few minutes.
+      responses:
+        "200":
+          description: The sale, or active=false
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopSale"
+
   # ── Shop: cart ───────────────────────────────────────────────────────────────
   # Shopify cart IDs are opaque GIDs (they contain "gid://" and "?key=") so they
   # travel as an encoded query parameter or in the request body — never in a path.
@@ -581,7 +598,8 @@ components:
 
     ShopCartLine:
       type: object
-      required: [id, quantity, merchandiseId, productTitle, productHandle, variantTitle, priceInCents, lineTotalInCents, originalLineTotalInCents]
+      required:
+        [id, quantity, merchandiseId, productTitle, productHandle, variantTitle, priceInCents, lineTotalInCents, originalLineTotalInCents, automaticDiscountInCents]
       properties:
         id:
           type: string
@@ -605,12 +623,16 @@ components:
         originalLineTotalInCents:
           type: integer
           description: Line total before discounts (equal to lineTotalInCents when none apply)
+        automaticDiscountInCents:
+          type: integer
+          description: How much of this line's discount is a sale Shopify applied by itself (the rest is codes, e.g. rewards)
         imageUrl:
           type: ["string", "null"]
 
     ShopCart:
       type: object
-      required: [id, checkoutUrl, totalQuantity, subtotalInCents, lines, discountCodes]
+      required:
+        [id, checkoutUrl, totalQuantity, subtotalInCents, totalInCents, lines, discountCodes, automaticDiscounts, codeDiscountInCents]
       properties:
         id:
           type: ["string", "null"]
@@ -623,6 +645,9 @@ components:
         subtotalInCents:
           type: integer
           description: Products after product discounts, before shipping and tax
+        totalInCents:
+          type: integer
+          description: Products after every discount (product and whole-cart), before shipping and tax
         lines:
           type: array
           items:
@@ -631,6 +656,36 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ShopCartDiscountCode"
+        automaticDiscounts:
+          type: array
+          description: Sales Shopify applied by itself, grouped by discount title
+          items:
+            $ref: "#/components/schemas/ShopCartAutomaticDiscount"
+        codeDiscountInCents:
+          type: integer
+          description: Total taken off by discount codes (e.g. rewards)
+
+    ShopCartAutomaticDiscount:
+      type: object
+      required: [title, amountInCents]
+      properties:
+        title:
+          type: string
+        amountInCents:
+          type: integer
+
+    ShopSale:
+      type: object
+      required: [active, percentOff, title]
+      properties:
+        active:
+          type: boolean
+        percentOff:
+          type: ["number", "null"]
+          description: Percentage off everything, e.g. 20
+        title:
+          type: ["string", "null"]
+          description: The discount's title in Shopify
 
     ShopCartDiscountCode:
       type: object

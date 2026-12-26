@@ -6,7 +6,9 @@ import { SITE } from '@/content/site';
 import { useCart } from '@/lib/cart';
 import { useAccount } from '@/lib/account';
 import { cn } from '@/lib/utils';
+import { useSale } from '@/lib/sale';
 import GraffitiWall from '@/components/GraffitiWall';
+import { SaleBar } from '@/components/Sale';
 
 const LOGO = `${import.meta.env.BASE_URL}brand/ep-logo-white.png`;
 
@@ -19,6 +21,7 @@ const NAV = [
 ];
 
 export default function AppShell({ children }: { children: ReactNode }) {
+  const sale = useSale();
   return (
     <div className="relative isolate flex min-h-[100dvh] flex-col bg-night text-paper">
       <GraffitiWall />
@@ -28,8 +31,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
-      {SITE.announcementBanner && (
-        <div className="bg-plum px-4 py-2 text-center text-sm font-medium text-gold">{SITE.announcementBanner}</div>
+      {/* During a sale the sale ticker takes the place of the usual announcement */}
+      {sale.active ? (
+        <SaleBar />
+      ) : (
+        SITE.announcementBanner && (
+          <div className="bg-plum px-4 py-2 text-center text-sm font-medium text-gold">{SITE.announcementBanner}</div>
+        )
       )}
       <Header />
       <main id="main" className="flex-1">

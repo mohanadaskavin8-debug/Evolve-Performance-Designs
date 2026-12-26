@@ -20,6 +20,8 @@ export interface ShopCartLine {
   lineTotalInCents: number;
   /** Line total before discounts (equal to lineTotalInCents when none apply) */
   originalLineTotalInCents: number;
+  /** How much of this line's discount is a sale Shopify applied by itself (the rest is codes, e.g. rewards) */
+  automaticDiscountInCents: number;
   /** @nullable */
   imageUrl?: string | null;
 }

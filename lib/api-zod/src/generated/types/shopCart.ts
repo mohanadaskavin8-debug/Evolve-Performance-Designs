@@ -5,6 +5,7 @@
  * EP Gear API — storefront reads products, collections, cart and checkout from the owner's Shopify store (server-side Storefront API). Content pages live in the storefront code; there is no database.
  * OpenAPI spec version: 0.2.0
  */
+import type { ShopCartAutomaticDiscount } from './shopCartAutomaticDiscount';
 import type { ShopCartDiscountCode } from './shopCartDiscountCode';
 import type { ShopCartLine } from './shopCartLine';
 
@@ -22,6 +23,12 @@ export interface ShopCart {
   totalQuantity: number;
   /** Products after product discounts, before shipping and tax */
   subtotalInCents: number;
+  /** Products after every discount (product and whole-cart), before shipping and tax */
+  totalInCents: number;
   lines: ShopCartLine[];
   discountCodes: ShopCartDiscountCode[];
+  /** Sales Shopify applied by itself, grouped by discount title */
+  automaticDiscounts: ShopCartAutomaticDiscount[];
+  /** Total taken off by discount codes (e.g. rewards) */
+  codeDiscountInCents: number;
 }

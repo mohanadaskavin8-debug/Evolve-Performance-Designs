@@ -9,6 +9,17 @@ export const SITE = {
    * logo already says "EP", so it reads [logo] GEAR.
    */
   logoWord: 'GEAR',
+  /**
+   * Wording for a store-wide sale. The sale itself is an automatic discount
+   * in Shopify Admin (see README, "Running a sale"); the site shows these
+   * words only while Shopify is really giving that discount.
+   */
+  sale: {
+    /** Across the top of every page and in the opening logo animation. */
+    headline: 'DEBUT LIMITED TIME SALE',
+    /** On every product. */
+    badge: 'ON SALE',
+  },
   /** One line about the brand, used in the footer. */
   tagline: 'Lifting straps, wrist wraps and elbow wraps covered in original anime-inspired art.',
   /** Thin bar across the very top of every page. Set to null to hide it. */

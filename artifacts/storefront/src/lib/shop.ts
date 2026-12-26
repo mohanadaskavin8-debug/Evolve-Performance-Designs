@@ -1,5 +1,11 @@
-import { useListShopProducts, getListShopProductsQueryKey, type ShopProduct } from '@workspace/api-client-react';
+import {
+  useListShopProducts,
+  getListShopProductsQueryKey,
+  type ShopProduct,
+  type ShopSale,
+} from '@workspace/api-client-react';
 import { formatPrice } from '@/lib/utils';
+import { NO_SALE, salePrice } from '@/lib/sale';
 import { categorizeProduct, type CategorySlug } from '@/lib/categories';
 
 /** All products (the store has a few dozen at most). Shared cache across pages. */
@@ -71,10 +77,10 @@ export function priceLabel(p: Pick<ShopProduct, 'priceMinInCents' | 'priceMaxInC
     : `${formatPrice(p.priceMinInCents)} – ${formatPrice(p.priceMaxInCents)}`;
 }
 
-/** Lowest price in a list of products, for "from $24.99" labels. */
-export function fromPrice(products: ShopProduct[]): string {
+/** Lowest price in a list of products, for "from $24.99" labels (after the sale, if one is on). */
+export function fromPrice(products: ShopProduct[], sale: ShopSale = NO_SALE): string {
   const prices = products.map((p) => p.priceMinInCents).filter((c) => c > 0);
-  return prices.length ? formatPrice(Math.min(...prices)) : '';
+  return prices.length ? formatPrice(salePrice(Math.min(...prices), sale)) : '';
 }
 
 const SIZE_SHORT: Record<string, string> = {

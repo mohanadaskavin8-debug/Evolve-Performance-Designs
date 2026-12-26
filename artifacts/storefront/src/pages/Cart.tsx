@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Gift, Lock, Minus, Plus, Star, Trash2, Truck } from 'lucide-react';
+import { ArrowRight, Gift, Lock, Minus, Plus, Star, Tag, Trash2, Truck } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useUpdateShopCartLine,
@@ -16,6 +16,7 @@ import { formatPrice, getProductImage, storeCartId } from '@/lib/utils';
 import { useCart, errorMessage } from '@/lib/cart';
 import { pointsFor, useAccount } from '@/lib/account';
 import { moneyShort } from '@/lib/shop';
+import { useSale } from '@/lib/sale';
 import { CATEGORIES } from '@/lib/categories';
 import { SITE } from '@/content/site';
 import { useToast } from '@/hooks/use-toast';
@@ -73,9 +74,11 @@ function FilledCart({ cart, cartId }: { cart: ShopCart; cartId: string }) {
   const [busyLine, setBusyLine] = useState<string | null>(null);
   const [checkingOut, setCheckingOut] = useState(false);
   const account = useAccount();
+  // Every amount here is Shopify's own: items at full price, minus the sale
+  // (automatic discounts) and rewards codes, gives what checkout will charge.
   const itemsTotal = cart.lines.reduce((sum, l) => sum + l.originalLineTotalInCents, 0);
-  const savings = Math.max(0, itemsTotal - cart.subtotalInCents);
-  const earns = pointsFor(cart.subtotalInCents, account.program.pointsPerDollar);
+  const anyDiscount = cart.automaticDiscounts.length > 0 || cart.codeDiscountInCents > 0;
+  const earns = pointsFor(cart.totalInCents, account.program.pointsPerDollar);
 
   // Coming back from Shopify's checkout with the browser's Back button can
   // restore this page as it was — don't leave the button spinning.
@@ -120,7 +123,7 @@ function FilledCart({ cart, cartId }: { cart: ShopCart; cartId: string }) {
   return (
     <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
       <div className="lg:col-span-8">
-        <FreeShippingBar subtotal={cart.subtotalInCents} />
+        <FreeShippingBar subtotal={cart.totalInCents} />
         <ul className="mt-5 flex flex-col gap-3" aria-label="Items in your cart">
           <AnimatePresence initial={false}>
             {cart.lines.map((line) => (
@@ -151,24 +154,26 @@ function FilledCart({ cart, cartId }: { cart: ShopCart; cartId: string }) {
         <div className="rounded-3xl bg-plum p-6 ring-1 ring-paper/10 md:p-8 lg:sticky lg:top-28">
           <h2 className="font-display text-2xl">Summary</h2>
           <dl className="mt-6 space-y-3 text-haze">
-            {savings > 0 && (
-              <>
-                <div className="flex justify-between gap-4">
-                  <dt>Items</dt>
-                  <dd className="text-paper">{formatPrice(itemsTotal)}</dd>
-                </div>
-                <div className="flex justify-between gap-4 text-gold">
-                  <dt className="flex items-center gap-2">
-                    <Gift className="h-4 w-4" aria-hidden="true" /> Rewards
-                  </dt>
-                  <dd className="font-bold">−{formatPrice(savings)}</dd>
-                </div>
-              </>
-            )}
             <div className="flex justify-between gap-4">
-              <dt>Subtotal</dt>
-              <dd className="font-bold text-paper">{formatPrice(cart.subtotalInCents)}</dd>
+              <dt>Items</dt>
+              <dd className={anyDiscount ? 'text-paper' : 'font-bold text-paper'}>{formatPrice(itemsTotal)}</dd>
             </div>
+            {cart.automaticDiscounts.map((d) => (
+              <div key={d.title} className="flex justify-between gap-4 text-sakura" data-testid="row-sale-discount">
+                <dt className="flex items-center gap-2">
+                  <Tag className="h-4 w-4 shrink-0" aria-hidden="true" /> {d.title}
+                </dt>
+                <dd className="whitespace-nowrap font-bold">−{formatPrice(d.amountInCents)}</dd>
+              </div>
+            ))}
+            {cart.codeDiscountInCents > 0 && (
+              <div className="flex justify-between gap-4 text-gold">
+                <dt className="flex items-center gap-2">
+                  <Gift className="h-4 w-4" aria-hidden="true" /> Rewards
+                </dt>
+                <dd className="whitespace-nowrap font-bold">−{formatPrice(cart.codeDiscountInCents)}</dd>
+              </div>
+            )}
             <div className="flex justify-between gap-4">
               <dt>Shipping and taxes</dt>
               <dd className="text-right">Worked out at checkout</dd>
@@ -176,7 +181,7 @@ function FilledCart({ cart, cartId }: { cart: ShopCart; cartId: string }) {
           </dl>
           <div className="mt-6 flex items-baseline justify-between border-t border-paper/10 pt-5">
             <span className="font-bold">Total so far</span>
-            <span className="font-display text-3xl text-gold">{formatPrice(cart.subtotalInCents)}</span>
+            <span className="font-display text-3xl text-gold">{formatPrice(cart.totalInCents)}</span>
           </div>
           {cart.discountCodes.length > 0 && (
             <ul className="mt-4 flex flex-col gap-2 text-sm" aria-label="Codes applied">
@@ -246,6 +251,9 @@ function CartLine({
   // The thumbnail takes the photo's own shape, so the photo fills it exactly.
   const photoAspect = useImageAspect(photo);
   const discounted = line.originalLineTotalInCents > line.lineTotalInCents;
+  // The part of the discount that isn't the sale came from a rewards code.
+  const rewarded = line.originalLineTotalInCents - line.lineTotalInCents - line.automaticDiscountInCents > 0;
+  const onSale = useSale().active || line.automaticDiscountInCents > 0;
   return (
     <div
       className={`flex gap-4 rounded-3xl bg-plum/70 p-3 ring-1 ring-paper/10 transition-opacity md:gap-6 md:p-4 ${busy ? 'opacity-60' : ''}`}
@@ -273,10 +281,19 @@ function CartLine({
               {size && <>Size {size} · </>}
               {formatPrice(line.priceInCents)} each
             </p>
-            {discounted && (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-bold text-gold">
-                <Gift className="h-3.5 w-3.5" aria-hidden="true" />
-                {line.lineTotalInCents === 0 ? 'Free with points' : 'Reward applied'}
+            {(onSale || rewarded) && (
+              <p className="mt-1.5 flex flex-wrap gap-1.5">
+                {onSale && (
+                  <span className="inline-flex items-center rounded-full bg-night/80 px-2.5 py-0.5 font-paint text-xs tracking-wide text-gold ring-1 ring-gold/40">
+                    {SITE.sale.badge}
+                  </span>
+                )}
+                {rewarded && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-bold text-gold">
+                    <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                    {line.lineTotalInCents === 0 ? 'Free with points' : 'Reward applied'}
+                  </span>
+                )}
               </p>
             )}
           </div>

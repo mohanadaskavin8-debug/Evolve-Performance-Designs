@@ -12,6 +12,7 @@ import { usePageTheme } from '@/lib/pageTheme';
 import { useImageAspect, useImageAspects } from '@/lib/photo';
 import { hasRealOptions, moneyShort, productsInCategory, useAllProducts } from '@/lib/shop';
 import { SITE } from '@/content/site';
+import { percentLabel, salePrice, useSale } from '@/lib/sale';
 import { ProductPhoto, shopifySized } from '@/components/ProductPhoto';
 import { ProductCard } from '@/components/ProductCard';
 import NotFound from '@/pages/not-found';
@@ -64,6 +65,10 @@ function ProductView({ product }: { product: ShopProductDetail }) {
   const soldOut = !variant || !variant.availableForSale;
   const price = variant?.priceInCents ?? product.variants[0]?.priceInCents;
   const compareAt = variant?.compareAtPriceInCents ?? product.compareAtPriceInCents;
+  const sale = useSale();
+  // During a sale the shopper pays `now`; the regular price is shown struck through.
+  const now = price != null ? salePrice(price, sale) : undefined;
+  const was = sale.active ? price : compareAt && price != null && compareAt > price ? compareAt : null;
 
   const buttonRef = useRef<HTMLDivElement>(null);
   const [buttonVisible, setButtonVisible] = useState(true);
@@ -166,20 +171,37 @@ function ProductView({ product }: { product: ShopProductDetail }) {
             >
               {product.title}
             </h1>
-            <div className="mt-4 flex items-baseline gap-3">
-              <span className="text-[28px] font-bold text-gold">{formatPrice(price)}</span>
-              {compareAt && price != null && compareAt > price && (
-                <span className="text-lg text-haze line-through">{formatPrice(compareAt)}</span>
+            {sale.active && (
+              <p className="mt-5 flex flex-wrap items-center gap-3" data-testid="text-on-sale">
+                <span
+                  className="-rotate-2 font-paint text-[32px] uppercase leading-none tracking-wide text-gold md:text-[38px]"
+                  style={{ textShadow: '0 0 22px rgba(255,178,62,0.55), 0 2px 8px rgba(0,0,0,0.6)' }}
+                >
+                  {SITE.sale.badge}
+                </span>
+                <span className="chip bg-sakura font-bold text-night">{percentLabel(sale)} off</span>
+              </p>
+            )}
+            <div className={cn('flex flex-wrap items-baseline gap-x-3 gap-y-1', sale.active ? 'mt-3' : 'mt-4')}>
+              <span className="text-[28px] font-bold text-gold">{formatPrice(now)}</span>
+              {was != null && now != null && was > now && (
+                <s className="text-lg text-haze">
+                  <span className="sr-only">Was </span>
+                  {formatPrice(was)}
+                </s>
+              )}
+              {sale.active && price != null && now != null && price > now && (
+                <span className="text-sm font-bold text-sakura">You save {formatPrice((price - now) * quantity)}</span>
               )}
             </div>
-            {account.enabled && price != null && pointsFor(price * quantity, account.program.pointsPerDollar) > 0 && (
+            {account.enabled && now != null && pointsFor(now * quantity, account.program.pointsPerDollar) > 0 && (
               <Link
                 href="/account"
                 className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-gold/90 hover:text-gold"
                 data-testid="text-earn-points"
               >
                 <Star className="h-4 w-4" aria-hidden="true" />
-                Earn {pointsFor(price * quantity, account.program.pointsPerDollar)} reward points
+                Earn {pointsFor(now * quantity, account.program.pointsPerDollar)} reward points
               </Link>
             )}
 

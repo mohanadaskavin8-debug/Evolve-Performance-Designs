@@ -170,6 +170,17 @@ export const GetShopCollectionByHandleResponse = zod.object({
 
 
 /**
+ * Never fails: when Shopify can't be asked the answer is "no sale", so the site shows normal prices. Cached for a few minutes.
+ * @summary Store-wide sale (an automatic percentage discount running in Shopify)
+ */
+export const GetShopSaleResponse = zod.object({
+  "active": zod.boolean(),
+  "percentOff": zod.number().nullable().describe('Percentage off everything, e.g. 20'),
+  "title": zod.string().nullable().describe('The discount\'s title in Shopify')
+})
+
+
+/**
  * @summary Get a Shopify cart by ID (empty cart shape when absent or expired)
  */
 export const GetShopCartQueryParams = zod.object({
@@ -181,6 +192,7 @@ export const GetShopCartResponse = zod.object({
   "checkoutUrl": zod.string().nullable().describe('Shopify hosted checkout URL for this cart'),
   "totalQuantity": zod.number().int(),
   "subtotalInCents": zod.number().int().describe('Products after product discounts, before shipping and tax'),
+  "totalInCents": zod.number().int().describe('Products after every discount (product and whole-cart), before shipping and tax'),
   "lines": zod.array(zod.object({
   "id": zod.string().describe('Cart line GID'),
   "quantity": zod.number().int(),
@@ -191,12 +203,18 @@ export const GetShopCartResponse = zod.object({
   "priceInCents": zod.number().int(),
   "lineTotalInCents": zod.number().int().describe('What the customer pays for this line, after discounts'),
   "originalLineTotalInCents": zod.number().int().describe('Line total before discounts (equal to lineTotalInCents when none apply)'),
+  "automaticDiscountInCents": zod.number().int().describe('How much of this line\'s discount is a sale Shopify applied by itself (the rest is codes, e.g. rewards)'),
   "imageUrl": zod.string().nullish()
 })),
   "discountCodes": zod.array(zod.object({
   "code": zod.string(),
   "applicable": zod.boolean().describe('False when the code doesn\'t match anything in the cart')
-}))
+})),
+  "automaticDiscounts": zod.array(zod.object({
+  "title": zod.string(),
+  "amountInCents": zod.number().int()
+})).describe('Sales Shopify applied by itself, grouped by discount title'),
+  "codeDiscountInCents": zod.number().int().describe('Total taken off by discount codes (e.g. rewards)')
 })
 
 
@@ -214,6 +232,7 @@ export const AddShopCartLinesResponse = zod.object({
   "checkoutUrl": zod.string().nullable().describe('Shopify hosted checkout URL for this cart'),
   "totalQuantity": zod.number().int(),
   "subtotalInCents": zod.number().int().describe('Products after product discounts, before shipping and tax'),
+  "totalInCents": zod.number().int().describe('Products after every discount (product and whole-cart), before shipping and tax'),
   "lines": zod.array(zod.object({
   "id": zod.string().describe('Cart line GID'),
   "quantity": zod.number().int(),
@@ -224,12 +243,18 @@ export const AddShopCartLinesResponse = zod.object({
   "priceInCents": zod.number().int(),
   "lineTotalInCents": zod.number().int().describe('What the customer pays for this line, after discounts'),
   "originalLineTotalInCents": zod.number().int().describe('Line total before discounts (equal to lineTotalInCents when none apply)'),
+  "automaticDiscountInCents": zod.number().int().describe('How much of this line\'s discount is a sale Shopify applied by itself (the rest is codes, e.g. rewards)'),
   "imageUrl": zod.string().nullish()
 })),
   "discountCodes": zod.array(zod.object({
   "code": zod.string(),
   "applicable": zod.boolean().describe('False when the code doesn\'t match anything in the cart')
-}))
+})),
+  "automaticDiscounts": zod.array(zod.object({
+  "title": zod.string(),
+  "amountInCents": zod.number().int()
+})).describe('Sales Shopify applied by itself, grouped by discount title'),
+  "codeDiscountInCents": zod.number().int().describe('Total taken off by discount codes (e.g. rewards)')
 })
 
 
@@ -247,6 +272,7 @@ export const UpdateShopCartLineResponse = zod.object({
   "checkoutUrl": zod.string().nullable().describe('Shopify hosted checkout URL for this cart'),
   "totalQuantity": zod.number().int(),
   "subtotalInCents": zod.number().int().describe('Products after product discounts, before shipping and tax'),
+  "totalInCents": zod.number().int().describe('Products after every discount (product and whole-cart), before shipping and tax'),
   "lines": zod.array(zod.object({
   "id": zod.string().describe('Cart line GID'),
   "quantity": zod.number().int(),
@@ -257,12 +283,18 @@ export const UpdateShopCartLineResponse = zod.object({
   "priceInCents": zod.number().int(),
   "lineTotalInCents": zod.number().int().describe('What the customer pays for this line, after discounts'),
   "originalLineTotalInCents": zod.number().int().describe('Line total before discounts (equal to lineTotalInCents when none apply)'),
+  "automaticDiscountInCents": zod.number().int().describe('How much of this line\'s discount is a sale Shopify applied by itself (the rest is codes, e.g. rewards)'),
   "imageUrl": zod.string().nullish()
 })),
   "discountCodes": zod.array(zod.object({
   "code": zod.string(),
   "applicable": zod.boolean().describe('False when the code doesn\'t match anything in the cart')
-}))
+})),
+  "automaticDiscounts": zod.array(zod.object({
+  "title": zod.string(),
+  "amountInCents": zod.number().int()
+})).describe('Sales Shopify applied by itself, grouped by discount title'),
+  "codeDiscountInCents": zod.number().int().describe('Total taken off by discount codes (e.g. rewards)')
 })
 
 
@@ -279,6 +311,7 @@ export const RemoveShopCartLineResponse = zod.object({
   "checkoutUrl": zod.string().nullable().describe('Shopify hosted checkout URL for this cart'),
   "totalQuantity": zod.number().int(),
   "subtotalInCents": zod.number().int().describe('Products after product discounts, before shipping and tax'),
+  "totalInCents": zod.number().int().describe('Products after every discount (product and whole-cart), before shipping and tax'),
   "lines": zod.array(zod.object({
   "id": zod.string().describe('Cart line GID'),
   "quantity": zod.number().int(),
@@ -289,12 +322,18 @@ export const RemoveShopCartLineResponse = zod.object({
   "priceInCents": zod.number().int(),
   "lineTotalInCents": zod.number().int().describe('What the customer pays for this line, after discounts'),
   "originalLineTotalInCents": zod.number().int().describe('Line total before discounts (equal to lineTotalInCents when none apply)'),
+  "automaticDiscountInCents": zod.number().int().describe('How much of this line\'s discount is a sale Shopify applied by itself (the rest is codes, e.g. rewards)'),
   "imageUrl": zod.string().nullish()
 })),
   "discountCodes": zod.array(zod.object({
   "code": zod.string(),
   "applicable": zod.boolean().describe('False when the code doesn\'t match anything in the cart')
-}))
+})),
+  "automaticDiscounts": zod.array(zod.object({
+  "title": zod.string(),
+  "amountInCents": zod.number().int()
+})).describe('Sales Shopify applied by itself, grouped by discount title'),
+  "codeDiscountInCents": zod.number().int().describe('Total taken off by discount codes (e.g. rewards)')
 })
 
 
@@ -359,6 +398,7 @@ export const RedeemRewardResponse = zod.object({
   "checkoutUrl": zod.string().nullable().describe('Shopify hosted checkout URL for this cart'),
   "totalQuantity": zod.number().int(),
   "subtotalInCents": zod.number().int().describe('Products after product discounts, before shipping and tax'),
+  "totalInCents": zod.number().int().describe('Products after every discount (product and whole-cart), before shipping and tax'),
   "lines": zod.array(zod.object({
   "id": zod.string().describe('Cart line GID'),
   "quantity": zod.number().int(),
@@ -369,12 +409,18 @@ export const RedeemRewardResponse = zod.object({
   "priceInCents": zod.number().int(),
   "lineTotalInCents": zod.number().int().describe('What the customer pays for this line, after discounts'),
   "originalLineTotalInCents": zod.number().int().describe('Line total before discounts (equal to lineTotalInCents when none apply)'),
+  "automaticDiscountInCents": zod.number().int().describe('How much of this line\'s discount is a sale Shopify applied by itself (the rest is codes, e.g. rewards)'),
   "imageUrl": zod.string().nullish()
 })),
   "discountCodes": zod.array(zod.object({
   "code": zod.string(),
   "applicable": zod.boolean().describe('False when the code doesn\'t match anything in the cart')
-}))
+})),
+  "automaticDiscounts": zod.array(zod.object({
+  "title": zod.string(),
+  "amountInCents": zod.number().int()
+})).describe('Sales Shopify applied by itself, grouped by discount title'),
+  "codeDiscountInCents": zod.number().int().describe('Total taken off by discount codes (e.g. rewards)')
 })
 })
 

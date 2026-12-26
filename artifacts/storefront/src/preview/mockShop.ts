@@ -12,6 +12,7 @@ import type {
   ShopProduct,
   ShopProductDetail,
   ShopProductList,
+  ShopSale,
 } from '@workspace/api-client-react';
 
 type Snapshot = {
@@ -28,6 +29,12 @@ const CART_KEY = 'ep_preview_cart';
 /** Any non-empty value keeps the Checkout button enabled; Cart.tsx shows a note instead of leaving. */
 const PREVIEW_CHECKOUT_URL = 'preview:checkout';
 
+/**
+ * The preview shows the store-wide sale as it will look once the owner turns
+ * it on in Shopify (an automatic "Amount off order" discount, see README).
+ */
+const PREVIEW_SALE: ShopSale = { active: true, percentOff: 20, title: 'Debut Limited Time Sale' };
+
 const reply = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 
@@ -36,8 +43,11 @@ const emptyCart = (): ShopCart => ({
   checkoutUrl: null,
   totalQuantity: 0,
   subtotalInCents: 0,
+  totalInCents: 0,
   lines: [],
   discountCodes: [],
+  automaticDiscounts: [],
+  codeDiscountInCents: 0,
 });
 
 function loadCart(): ShopCart | null {
@@ -144,29 +154,48 @@ export async function installMockShop(): Promise<void> {
     for (const variant of product.variants) variants.set(variant.id, { product, variant });
   }
 
-  let cart = loadCart();
-  let nextLine = 1 + Math.max(0, ...(cart?.lines.map((l) => Number(l.id.split('-').pop()) || 0) ?? []));
-
-  const commit = (next: ShopCart) => {
-    // A free-item code takes one unit of its item off; other lines pay full price.
+  /**
+   * Works out the cart's money the way Shopify does: a free-item code takes
+   * one unit of its item off (other lines pay full price), then the sale
+   * takes its percentage off what's left of the order.
+   */
+  const price = (next: ShopCart): ShopCart => {
     const codes = next.discountCodes ?? [];
     const freeVariants = new Map(rewardLedger().rewards.map((r) => [r.code, r.variantId]));
-    next.lines = next.lines.map((l) => {
+    const lines = next.lines.map((l) => {
       const original = l.quantity * l.priceInCents;
       const free = codes.some((d) => freeVariants.get(d.code) === l.merchandiseId);
       return {
         ...l,
         originalLineTotalInCents: original,
         lineTotalInCents: free ? original - l.priceInCents : original,
+        automaticDiscountInCents: 0,
       };
     });
-    next.discountCodes = codes.map((d) => ({
-      code: d.code,
-      applicable: next.lines.some((l) => freeVariants.get(d.code) === l.merchandiseId),
-    }));
-    next.totalQuantity = next.lines.reduce((n, l) => n + l.quantity, 0);
-    next.subtotalInCents = next.lines.reduce((n, l) => n + l.lineTotalInCents, 0);
-    cart = next;
+    const subtotalInCents = lines.reduce((n, l) => n + l.lineTotalInCents, 0);
+    const saleInCents = Math.round((subtotalInCents * (PREVIEW_SALE.percentOff ?? 0)) / 100);
+    return {
+      ...next,
+      lines,
+      discountCodes: codes.map((d) => ({
+        code: d.code,
+        applicable: lines.some((l) => freeVariants.get(d.code) === l.merchandiseId),
+      })),
+      totalQuantity: lines.reduce((n, l) => n + l.quantity, 0),
+      subtotalInCents,
+      totalInCents: subtotalInCents - saleInCents,
+      automaticDiscounts: saleInCents > 0 ? [{ title: PREVIEW_SALE.title ?? 'Sale', amountInCents: saleInCents }] : [],
+      codeDiscountInCents: lines.reduce((n, l) => n + l.originalLineTotalInCents - l.lineTotalInCents, 0),
+    };
+  };
+
+  const saved = loadCart();
+  // Carts saved by an older preview lack the newer money fields: work them out again.
+  let cart = saved ? price({ ...emptyCart(), ...saved }) : null;
+  let nextLine = 1 + Math.max(0, ...(cart?.lines.map((l) => Number(l.id.split('-').pop()) || 0) ?? []));
+
+  const commit = (next: ShopCart) => {
+    cart = price(next);
     saveCart(cart);
     return reply(cart);
   };
@@ -190,6 +219,8 @@ export async function installMockShop(): Promise<void> {
       const collection = snap.collectionDetails[decodeURIComponent(path.slice('collections/'.length))];
       return collection ? reply(collection) : reply({ error: 'Collection not found' }, 404);
     }
+
+    if (method === 'GET' && path === 'sale') return reply(PREVIEW_SALE);
 
     // ── Pretend cart ──
     if (method === 'GET' && path === 'cart') return reply(cartFor(query.get('cartId')) ?? emptyCart());
@@ -223,6 +254,7 @@ export async function installMockShop(): Promise<void> {
               priceInCents: found.variant.priceInCents,
               lineTotalInCents: quantity * found.variant.priceInCents,
               originalLineTotalInCents: quantity * found.variant.priceInCents,
+              automaticDiscountInCents: 0,
               imageUrl: found.product.imageUrl ?? null,
             },
           ];

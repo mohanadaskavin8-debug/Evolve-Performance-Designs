@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { SITE } from '@/content/site';
 import { KanjiMark } from '@/components/KanjiMark';
+import { percentLabel, useSale } from '@/lib/sale';
 
 export const INTRO_MS = 2500;
 
@@ -19,6 +20,7 @@ export function introWillPlay(): boolean {
  */
 export function SiteIntro() {
   const [show, setShow] = useState(false);
+  const sale = useSale();
 
   useEffect(() => {
     if (!introWillPlay()) return;
@@ -111,6 +113,35 @@ export function SiteIntro() {
               transition={{ delay: 1.2, duration: 0.8, ease: 'easeOut' }}
               style={{ boxShadow: '0 0 18px rgba(255,79,163,0.7)' }}
             />
+            {/* During a sale: the sale headline slams in under the logo */}
+            {sale.active && (
+              <motion.div
+                className="mt-8 flex flex-col items-center px-4 text-center"
+                initial={{ opacity: 0, scale: 1.8, rotate: -10 }}
+                animate={{ opacity: 1, scale: 1, rotate: -3 }}
+                transition={{ delay: 1.0, type: 'spring', stiffness: 240, damping: 15 }}
+                data-testid="intro-sale"
+              >
+                <span
+                  className="font-paint text-[clamp(30px,8vw,64px)] leading-[1.05]"
+                  style={{
+                    backgroundImage: 'linear-gradient(90deg, #ff2e93, #d43ae2 50%, #9440fb 80%, #3d8bff)',
+                    WebkitBackgroundClip: 'text',
+                    backgroundClip: 'text',
+                    color: 'transparent',
+                    filter: 'drop-shadow(0 0 22px rgba(255,46,147,0.55))',
+                  }}
+                >
+                  {SITE.sale.headline}
+                </span>
+                <span
+                  className="mt-2 font-paint text-[clamp(20px,4.5vw,34px)] leading-none text-gold"
+                  style={{ textShadow: '0 0 20px rgba(255,178,62,0.6)' }}
+                >
+                  {percentLabel(sale)} OFF EVERYTHING
+                </span>
+              </motion.div>
+            )}
           </div>
         </motion.div>
       )}

@@ -14,6 +14,7 @@ import {
   ShopifyConfigError,
 } from "../lib/shopifyStorefrontClient";
 import { logger } from "../lib/logger";
+import { getSale } from "../lib/sale";
 
 const router = Router();
 
@@ -131,6 +132,12 @@ const PRODUCT_CARD_FRAGMENT = /* GraphQL */ `
   }
 `;
 
+const DISCOUNT_ALLOCATION_FIELDS = /* GraphQL */ `
+  __typename
+  discountedAmount { amount }
+  ... on CartAutomaticDiscountAllocation { title }
+`;
+
 export const CART_FRAGMENT = /* GraphQL */ `
   fragment CartFields on Cart {
     id
@@ -138,11 +145,13 @@ export const CART_FRAGMENT = /* GraphQL */ `
     totalQuantity
     cost { subtotalAmount { amount } }
     discountCodes { code applicable }
+    discountAllocations { ${DISCOUNT_ALLOCATION_FIELDS} }
     lines(first: 100) {
       nodes {
         id
         quantity
         cost { totalAmount { amount } subtotalAmount { amount } }
+        discountAllocations { ${DISCOUNT_ALLOCATION_FIELDS} }
         merchandise {
           ... on ProductVariant {
             id
@@ -161,10 +170,18 @@ export const CART_FRAGMENT = /* GraphQL */ `
   }
 `;
 
+/** A discount Shopify applied: automatic (a sale), a code (rewards) or custom. */
+type GqlDiscountAllocation = {
+  __typename?: string;
+  discountedAmount: GqlMoney;
+  title?: string | null;
+};
+
 type GqlCartLine = {
   id: string;
   quantity: number;
   cost: { totalAmount: GqlMoney; subtotalAmount: GqlMoney };
+  discountAllocations?: GqlDiscountAllocation[] | null;
   merchandise: {
     id: string;
     title: string;
@@ -180,6 +197,8 @@ export type GqlCart = {
   totalQuantity: number;
   cost: { subtotalAmount: GqlMoney };
   discountCodes: { code: string; applicable: boolean }[];
+  /** Discounts on the whole cart (e.g. "Amount off order"); line discounts are on each line. */
+  discountAllocations?: GqlDiscountAllocation[] | null;
   lines: { nodes: GqlCartLine[] };
 };
 
@@ -188,8 +207,11 @@ const EMPTY_CART = {
   checkoutUrl: null,
   totalQuantity: 0,
   subtotalInCents: 0,
+  totalInCents: 0,
   lines: [] as ReturnType<typeof mapCartLine>[],
   discountCodes: [] as { code: string; applicable: boolean }[],
+  automaticDiscounts: [] as { title: string; amountInCents: number }[],
+  codeDiscountInCents: 0,
 };
 
 function mapCartLine(line: GqlCartLine) {
@@ -204,19 +226,56 @@ function mapCartLine(line: GqlCartLine) {
     priceInCents: toCents(merch.price.amount),
     lineTotalInCents: toCents(line.cost.totalAmount.amount),
     originalLineTotalInCents: toCents(line.cost.subtotalAmount.amount),
+    automaticDiscountInCents: (line.discountAllocations ?? [])
+      .filter((a) => a.__typename === "CartAutomaticDiscountAllocation")
+      .reduce((sum, a) => sum + toCents(a.discountedAmount.amount), 0),
     imageUrl: merch.image?.url ?? merch.product.featuredImage?.url ?? null,
+  };
+}
+
+/**
+ * Splits every discount Shopify applied into sales (automatic discounts,
+ * grouped by their title) and everything else (codes such as rewards).
+ */
+function summarizeDiscounts(cart: GqlCart) {
+  const cartLevel = cart.discountAllocations ?? [];
+  const all = [...cartLevel, ...cart.lines.nodes.flatMap((l) => l.discountAllocations ?? [])];
+  const automatic = new Map<string, number>();
+  let codeDiscountInCents = 0;
+  for (const a of all) {
+    const cents = toCents(a.discountedAmount.amount);
+    if (cents <= 0) continue;
+    if (a.__typename === "CartAutomaticDiscountAllocation") {
+      const title = a.title?.trim() || "Sale";
+      automatic.set(title, (automatic.get(title) ?? 0) + cents);
+    } else {
+      codeDiscountInCents += cents;
+    }
+  }
+  const cartLevelInCents = cartLevel.reduce((sum, a) => sum + toCents(a.discountedAmount.amount), 0);
+  return {
+    automaticDiscounts: [...automatic].map(([title, amountInCents]) => ({ title, amountInCents })),
+    codeDiscountInCents,
+    cartLevelInCents,
   };
 }
 
 export function mapCart(cart: GqlCart | null | undefined) {
   if (!cart) return EMPTY_CART;
+  const subtotalInCents = toCents(cart.cost.subtotalAmount.amount);
+  const { automaticDiscounts, codeDiscountInCents, cartLevelInCents } = summarizeDiscounts(cart);
   return {
     id: cart.id,
     checkoutUrl: cart.checkoutUrl,
     totalQuantity: cart.totalQuantity,
-    subtotalInCents: toCents(cart.cost.subtotalAmount.amount),
+    subtotalInCents,
+    // Shopify's subtotal already has line discounts taken off; whole-cart
+    // discounts (e.g. a sale set up as "Amount off order") come off here.
+    totalInCents: Math.max(0, subtotalInCents - cartLevelInCents),
     lines: cart.lines.nodes.map(mapCartLine),
     discountCodes: (cart.discountCodes ?? []).map((d) => ({ code: d.code, applicable: d.applicable })),
+    automaticDiscounts,
+    codeDiscountInCents,
   };
 }
 
@@ -435,6 +494,20 @@ router.get("/collections/:handle", async (req: Request, res: Response) => {
   } catch (err) {
     handleShopError(res, err, "collection detail");
   }
+});
+
+// ── Sale ──────────────────────────────────────────────────────────────────────
+
+// GET /api/shop/sale — whether Shopify is running a store-wide automatic
+// percentage discount right now (see lib/sale.ts). Never fails: when Shopify
+// can't be asked, the answer is "no sale" and the site shows normal prices.
+router.get("/sale", async (_req: Request, res: Response) => {
+  const { value, ok } = await getSale();
+  res.set(
+    "Cache-Control",
+    ok ? "public, max-age=60, s-maxage=300, stale-while-revalidate=600" : "no-store",
+  );
+  res.json(value);
 });
 
 // ── Cart ──────────────────────────────────────────────────────────────────────
