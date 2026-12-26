@@ -226,7 +226,7 @@ function FloatBox({
               aria-label={`Shop ${category.name}`}
             >
               <span
-                className="sheen relative block overflow-hidden rounded-[20px] bg-plum md:rounded-[24px]"
+                className="sheen @container relative block overflow-hidden rounded-[20px] bg-plum md:rounded-[24px]"
                 style={{
                   aspectRatio: aspect,
                   boxShadow: `0 0 0 2px ${tint}, 0 26px 80px -8px color-mix(in srgb, ${tint} 55%, transparent)`,
@@ -238,10 +238,11 @@ function FloatBox({
                   fetchPriority="high"
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
                 />
-                {/* Category name painted across the top of the photo */}
+                {/* Category name painted across the top of the photo, sized to the box
+                    (cqw = 1% of the box width) so it is just as big on phones */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/70 to-transparent px-2 pb-8 pt-3 text-center font-paint text-[clamp(17px,2.7vw,36px)] uppercase leading-none tracking-wide md:pt-5"
+                  className="pointer-events-none absolute inset-x-0 top-0 whitespace-nowrap bg-gradient-to-b from-black/75 to-transparent px-1 pb-[14cqw] pt-[6cqw] text-center font-paint text-[14cqw] uppercase leading-none"
                   style={{
                     color: `rgb(${ACCENT_STYLES[category.accent].rgb})`,
                     textShadow: `0 2px 10px rgba(0,0,0,0.9), 0 0 24px rgba(${ACCENT_STYLES[category.accent].rgb},0.45)`,
