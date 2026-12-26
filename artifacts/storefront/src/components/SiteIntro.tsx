@@ -43,7 +43,7 @@ export function SiteIntro() {
     };
   }, []);
 
-  const letters = [...SITE.businessName];
+  const letters = [...SITE.logoWord];
 
   return (
     <AnimatePresence>

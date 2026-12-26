@@ -4,6 +4,11 @@
  */
 export const SITE = {
   businessName: 'EP GEAR',
+  /**
+   * The word written next to the EP logo (header, footer, logo intro). The
+   * logo already says "EP", so it reads [logo] GEAR.
+   */
+  logoWord: 'GEAR',
   /** One line about the brand, used in the footer. */
   tagline: 'Lifting straps, wrist wraps and elbow wraps covered in original anime-inspired art.',
   /** Thin bar across the very top of every page. Set to null to hide it. */

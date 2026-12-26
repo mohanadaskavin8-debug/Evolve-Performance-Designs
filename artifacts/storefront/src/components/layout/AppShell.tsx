@@ -81,7 +81,7 @@ function Header() {
               alt=""
               className="h-9 w-9 object-contain transition-transform duration-500 group-hover:rotate-[-12deg] md:h-10 md:w-10"
             />
-            <span className="whitespace-nowrap font-display text-xl">{SITE.businessName}</span>
+            <span className="whitespace-nowrap font-display text-xl">{SITE.logoWord}</span>
           </Link>
 
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
@@ -211,9 +211,9 @@ function Footer() {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sakura/60 to-transparent" />
       <div className="mx-auto grid max-w-[1440px] gap-12 px-5 pb-10 pt-16 md:grid-cols-[1.4fr_1fr_1fr] md:px-12">
         <div>
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-3" aria-label={`${SITE.businessName} home`}>
             <img src={LOGO} alt="" className="h-11 w-11 object-contain" />
-            <span className="font-display text-2xl">{SITE.businessName}</span>
+            <span className="font-display text-2xl">{SITE.logoWord}</span>
           </Link>
           <p className="mt-4 max-w-sm text-haze">{SITE.tagline}</p>
           <a
