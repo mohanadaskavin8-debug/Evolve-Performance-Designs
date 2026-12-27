@@ -42,11 +42,15 @@ export const SITE = {
     /**
      * The two floating boxes above "Season 1", labelled ELBOW WRAPS and
      * WRIST WRAPS. Each shows one design (kept even when sold out) and its
-     * SHOP NOW button opens the category. "bloodhound" is the Bloodhound
-     * elbow wrap, "limitless-energy" the Red Oni wrist wrap.
+     * SHOP NOW button opens the category. "hercules" is the Majestic Shine
+     * elbow wrap, "wrist-wraps" the Cherry on Top wrist wrap (the owner's
+     * concept). Each box's label, frame and button take its colour: silver
+     * for Majestic Shine's black-and-white art, cherry red for Cherry on Top.
      */
-    heroElbow: 'bloodhound',
-    heroWrist: 'limitless-energy',
+    heroElbow: 'hercules',
+    heroElbowColour: '#d3d6dd',
+    heroWrist: 'wrist-wraps',
+    heroWristColour: '#e0384f',
     /**
      * Photos for the three "Pick your gear" panels. "midnight-assassin" is
      * Knights Demise, "hellbound" is Blast Off, "creed-copy" is Komodo Dragon.

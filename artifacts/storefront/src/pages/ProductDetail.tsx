@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useRoute } from 'wouter';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShieldCheck, Star, Truck, Undo2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Gem, Minus, Plus, ShieldCheck, Star, Truck, Undo2 } from 'lucide-react';
 import { useGetShopProductByHandle, type ShopProductDetail, type ShopVariant } from '@workspace/api-client-react';
 import { ACCENT_STYLES, categorizeProduct, getCategory } from '@/lib/categories';
 import { formatPrice, getProductImage, cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import { usePageTheme } from '@/lib/pageTheme';
 import { useImageAspect, useImageAspects } from '@/lib/photo';
 import { hasRealOptions, moneyShort, productsInCategory, useAllProducts } from '@/lib/shop';
 import { SITE } from '@/content/site';
+import { rarityOf } from '@/content/rarity';
 import { percentLabel, salePrice, useSale } from '@/lib/sale';
 import { ProductPhoto, shopifySized } from '@/components/ProductPhoto';
 import { ProductCard } from '@/components/ProductCard';
@@ -69,6 +70,7 @@ function ProductView({ product }: { product: ShopProductDetail }) {
   // During a sale the shopper pays `now`; the regular price is shown struck through.
   const now = price != null ? salePrice(price, sale) : undefined;
   const was = sale.active ? price : compareAt && price != null && compareAt > price ? compareAt : null;
+  const rarity = rarityOf(product.handle);
 
   const buttonRef = useRef<HTMLDivElement>(null);
   const [buttonVisible, setButtonVisible] = useState(true);
@@ -171,8 +173,19 @@ function ProductView({ product }: { product: ShopProductDetail }) {
             >
               {product.title}
             </h1>
+            {rarity && (
+              <p
+                className="mt-3 flex items-center gap-2 font-display text-[16px] uppercase tracking-[0.22em] md:text-[18px]"
+                style={{ color: rarity.colour, textShadow: `0 0 18px ${rarity.colour}99` }}
+                data-testid="text-rarity"
+              >
+                <Gem className="h-[1.1em] w-[1.1em]" aria-hidden="true" />
+                <span className="sr-only">Rarity: </span>
+                {rarity.label}
+              </p>
+            )}
             {sale.active && (
-              <p className="mt-5 flex flex-wrap items-center gap-3" data-testid="text-on-sale">
+              <p className="mt-4 flex flex-wrap items-center gap-3" data-testid="text-on-sale">
                 <span
                   className="-rotate-2 font-paint text-[32px] uppercase leading-none tracking-wide text-gold md:text-[38px]"
                   style={{ textShadow: '0 0 22px rgba(255,178,62,0.55), 0 2px 8px rgba(0,0,0,0.6)' }}

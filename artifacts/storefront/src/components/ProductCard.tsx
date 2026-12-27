@@ -8,7 +8,7 @@ import { hasRealOptions, shortSize } from '@/lib/shop';
 import { useSale } from '@/lib/sale';
 import { getProductImage } from '@/lib/utils';
 import { ProductPhoto } from '@/components/ProductPhoto';
-import { CardPrice, OnSaleTag } from '@/components/Sale';
+import { CardPrice, SaleTagIcon } from '@/components/Sale';
 
 export function ProductCard({ product, priority = false }: { product: ShopProduct; priority?: boolean }) {
   const category = getCategory(categorizeProduct(product));
@@ -44,7 +44,7 @@ export function ProductCard({ product, priority = false }: { product: ShopProduc
           />
         </Link>
         {soldOut && <span className="chip absolute left-3 top-3 bg-night/80 text-paper">Sold out</span>}
-        {sale.active && <OnSaleTag className="absolute right-2.5 top-2.5 md:right-3 md:top-3" />}
+        {sale.active && <SaleTagIcon className="absolute right-2 top-2 md:right-2.5 md:top-2.5" />}
         {!soldOut && <QuickAdd product={product} />}
       </div>
 

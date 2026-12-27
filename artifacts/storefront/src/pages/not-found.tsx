@@ -1,6 +1,5 @@
 import { Link } from 'wouter';
 import { CATEGORIES } from '@/lib/categories';
-import { KanjiMark } from '@/components/KanjiMark';
 import { RisingText } from '@/components/RisingText';
 
 export default function NotFound() {
@@ -13,10 +12,6 @@ export default function NotFound() {
           background:
             'radial-gradient(600px 400px at 70% 30%, rgba(255,79,163,0.25), transparent 70%), radial-gradient(500px 360px at 20% 90%, rgba(63,230,224,0.15), transparent 70%)',
         }}
-      />
-      <KanjiMark
-        className="pointer-events-none absolute right-[6%] top-1/2 -z-10 hidden h-[80%] -translate-y-1/2 text-sakura/25 md:block"
-        strokeWidth={6}
       />
       <div className="mx-auto w-full max-w-[1440px] px-5 py-16 md:px-12">
         <p

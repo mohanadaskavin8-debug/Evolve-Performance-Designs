@@ -15,14 +15,12 @@ import {
   productsInCategory,
   useAllProducts,
 } from '@/lib/shop';
-import { useImageTint } from '@/lib/tint';
 import { getProductImage } from '@/lib/utils';
 import { SITE } from '@/content/site';
 import { useSale } from '@/lib/sale';
 import { SaleSticker } from '@/components/Sale';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { shopifySized } from '@/components/ProductPhoto';
-import { KanjiMark } from '@/components/KanjiMark';
 import { RisingText } from '@/components/RisingText';
 import { SprayLine } from '@/components/SprayLine';
 import { ShopUnavailable } from '@/components/ShopUnavailable';
@@ -39,7 +37,7 @@ const TALL = 4 / 5;
 const TITLE_COLOURS = ['#ff2e93', '#fb31ae', '#ee35c9', '#d43ae2', '#b33df2', '#9440fb', '#3d8bff'];
 const titleLetter = (i: number) => ({
   color: TITLE_COLOURS[Math.min(i, TITLE_COLOURS.length - 1)],
-  textShadow: `0 0 34px ${TITLE_COLOURS[Math.min(i, TITLE_COLOURS.length - 1)]}66`,
+  textShadow: `0 0 22px ${TITLE_COLOURS[Math.min(i, TITLE_COLOURS.length - 1)]}55`,
 });
 
 export default function Home() {
@@ -106,59 +104,55 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
 
   return (
     <section className="relative isolate mx-auto max-w-[1440px] px-5 pb-16 pt-8 text-center md:px-12 md:pb-24 md:pt-6">
+      <BrushFilters />
       {/* Spotlight behind the boxes */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10"
         style={{
           background:
-            'radial-gradient(720px 500px at 50% 30%, rgba(255,46,147,0.26), transparent 70%), radial-gradient(480px 380px at 30% 36%, rgba(255,140,40,0.14), transparent 70%), radial-gradient(480px 380px at 70% 36%, rgba(61,139,255,0.14), transparent 70%)',
+            'radial-gradient(720px 500px at 50% 30%, rgba(255,46,147,0.26), transparent 70%), radial-gradient(480px 380px at 30% 36%, rgba(220,220,235,0.1), transparent 70%), radial-gradient(480px 380px at 70% 36%, rgba(224,56,79,0.16), transparent 70%)',
         }}
       />
 
-      {/* Two floating boxes, one per category. The right one sits a little lower
-          (on phones they overlap a little, like a fanned pair of cards). */}
-      <div
-        ref={stageRef}
-        className="relative mx-auto flex max-w-[1000px] items-start justify-center [perspective:1400px] md:gap-20"
-      >
+      {/* Two floating boxes, one per category, lined up side by side and floating in step */}
+      <div ref={stageRef} className="relative mx-auto flex max-w-[1000px] items-start justify-center gap-4 md:gap-16">
         <FloatBox
           slug="elbow-wraps"
           product={pickShowcase(elbows, SITE.home.heroElbow)}
+          colour={SITE.home.heroElbowColour}
           loading={loading}
-          tilt={-6}
           delay={0.15}
-          bobDelay={0}
-          depth={20}
-          className="z-10 md:z-auto"
         />
         <FloatBox
           slug="wrist-wraps"
           product={pickShowcase(wraps, SITE.home.heroWrist)}
+          colour={SITE.home.heroWristColour}
           loading={loading}
-          tilt={6}
           delay={0.35}
-          bobDelay={-3.4}
-          depth={32}
-          className="-ml-[4%] mt-10 md:ml-0 md:mt-10"
         />
       </div>
 
-      <h1 className="relative isolate mx-auto mt-7 w-fit -rotate-3 font-paint text-[clamp(68px,13vw,148px)] uppercase leading-[1] md:-mt-3">
-        <RisingText lines={['Season 1']} stagger={70} startDelay={450} charStyle={titleLetter} />
+      <h1 className="relative isolate mx-auto mt-9 w-fit px-[0.15em] font-speed text-[clamp(52px,8.5vw,104px)] uppercase leading-[1.15] md:mt-10">
+        {/* Slanted speed-brush letters with frayed edges, as in the owner's concept */}
+        <span className="inline-block -skew-x-[8deg] [-webkit-text-stroke:0.035em_currentColor] [filter:url(#brush-sm)] md:[filter:url(#brush-md)]">
+          <RisingText lines={['Season 1']} stagger={70} startDelay={450} charStyle={titleLetter} />
+        </span>
+        <SpeedStreaks className="-left-[0.9em] text-[#ff2e93]" />
+        <SpeedStreaks className="-right-[0.9em] -scale-x-100 text-[#d43ae2]" />
         <SprayLine
           color="#ff6a1a"
           when="load"
           delay={1.2}
           seed={7}
           drips={4}
-          className="absolute -bottom-[0.3em] left-[4%] -z-10 h-[0.5em] w-[94%]"
+          className="absolute -bottom-[0.22em] left-[6%] -z-10 h-[0.42em] w-[90%]"
         />
         {/* During a sale, a "20% OFF" sticker slapped on the piece */}
-        <SaleSticker className="-right-[0.25em] -top-[0.85em] h-[1.05em] w-[1.05em] md:-right-[1.05em] md:-top-[0.02em] md:h-[1.1em] md:w-[1.1em]" />
+        <SaleSticker className="-right-[0.3em] -top-[0.75em] h-[0.95em] w-[0.95em] md:-right-[1.15em] md:-top-[0.5em] md:h-[1em] md:w-[1em]" />
       </h1>
       <p
-        className="fade-in mt-8 font-display text-[clamp(17px,2.4vw,30px)] text-paper/85 md:mt-10"
+        className="fade-in mt-7 font-display text-[clamp(17px,2.4vw,30px)] text-paper/85 md:mt-9"
         style={{ animationDelay: '1.1s', textShadow: '0 2px 18px rgba(0,0,0,0.9)' }}
       >
         One-time Limited Edition Drop
@@ -171,57 +165,89 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
           Lifting Straps
         </Link>
       </div>
-
-      <div className="absolute right-6 top-10 hidden w-[56px] text-sakura/70 lg:block" aria-hidden="true">
-        <KanjiMark className="h-auto w-full" strokeWidth={30} />
-      </div>
     </section>
   );
 }
 
 /**
- * A photo box that floats gently up and down, glows in the photo's own colour
- * and catches a sweep of light now and then. It is labelled with its category
- * ("ELBOW WRAPS", "WRIST WRAPS") and its SHOP NOW button opens that category.
- * The box takes the photo's exact shape, so nothing is cut off.
+ * The frayed "speed brush" edge on the hero lettering, used as CSS
+ * `filter: url(#brush-…)`. It nudges the letters' edges along fine horizontal
+ * streaks, like a dry brush dragged fast. A lighter one for small letters.
+ */
+function BrushFilters() {
+  const filters = [
+    { id: 'brush-sm', frequency: '0.02 0.9', scale: 4 },
+    { id: 'brush-md', frequency: '0.012 0.5', scale: 7 },
+  ];
+  return (
+    <svg aria-hidden="true" width="0" height="0" className="absolute">
+      {filters.map((f) => (
+        <filter key={f.id} id={f.id} x="-5%" y="-20%" width="110%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency={f.frequency} numOctaves={3} seed={9} result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale={f.scale} xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      ))}
+    </svg>
+  );
+}
+
+/** Two tapered speed streaks beside "SEASON 1" (drawn for the left side; mirror for the right). */
+function SpeedStreaks({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 40"
+      className={`fade-in absolute top-[34%] h-[0.42em] w-[0.85em] ${className}`}
+      style={{ animationDelay: '1.1s', filter: 'drop-shadow(0 0 6px currentColor)' }}
+    >
+      <polygon points="0,26 100,10 100,17" fill="currentColor" />
+      <polygon points="22,38 92,25 92,30" fill="currentColor" opacity="0.8" />
+    </svg>
+  );
+}
+
+/** The SHOP NOW button: a deeper shade of the box's colour, with text that reads on it. */
+function buttonColours(hex: string): CSSProperties {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((c) => Math.round(c * 0.8)) as [number, number, number];
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b > 140;
+  return { background: `rgb(${r} ${g} ${b})`, color: light ? '#141318' : '#ffe6e1' };
+}
+
+/**
+ * A photo box that floats gently up and down and catches a sweep of light now
+ * and then. It is labelled with its category ("ELBOW WRAPS", "WRIST WRAPS") in
+ * speed-brush letters, and its label, frame, glow and SHOP NOW button all take
+ * the box's colour (from `site.ts`, picked to suit the photo). SHOP NOW opens
+ * the category. The box takes the photo's exact shape, so nothing is cut off.
  */
 function FloatBox({
   slug,
   product,
+  colour,
   loading,
-  tilt,
   delay,
-  bobDelay,
-  depth,
-  className = '',
 }: {
   slug: CategorySlug;
   product: ShopProduct | undefined;
+  /** The box's colour, as #rrggbb. */
+  colour: string;
   loading: boolean;
-  /** Resting angle in degrees. */
-  tilt: number;
   /** Seconds before the box flies in. */
   delay: number;
-  /** Offsets the floating so the two boxes don't move in step. */
-  bobDelay: number;
-  /** How far the box drifts with the mouse. */
-  depth: number;
-  className?: string;
 }) {
   const category = getCategory(slug)!;
   const photo = product ? photoFor(product, TALL) : null;
   const aspect = product ? photoAspect(product, photo, TALL) : TALL;
-  const tint = useImageTint(photo) ?? `rgb(${ACCENT_STYLES[category.accent].rgb})`;
-  const motion = { '--tilt': `${tilt}deg`, animationDelay: `${bobDelay}s` } as CSSProperties;
 
   return (
     // Outer: flies in. Middle: follows the mouse. Inner: floats.
     <div
-      className={`cine-in relative w-[52%] shrink-0 md:w-[47%] md:max-w-[min(420px,46vh)] ${className}`}
+      className="cine-in relative w-[48%] shrink-0 md:w-[47%] md:max-w-[min(420px,46vh)]"
       style={{ animationDelay: `${delay}s` }}
     >
-      <div data-depth={depth} className="transition-transform duration-200 ease-out will-change-transform">
-        <div className="float-bob" style={motion}>
+      <div data-depth="24" className="transition-transform duration-200 ease-out will-change-transform">
+        <div className="float-bob">
           {product && photo ? (
             <Link
               href={`/category/${slug}`}
@@ -230,10 +256,10 @@ function FloatBox({
               aria-label={`Shop ${category.name}`}
             >
               <span
-                className="sheen @container relative block overflow-hidden rounded-[20px] bg-plum md:rounded-[24px]"
+                className="sheen @container relative block overflow-hidden rounded-[18px] bg-plum md:rounded-[24px]"
                 style={{
                   aspectRatio: aspect,
-                  boxShadow: `0 0 0 2px ${tint}, 0 26px 80px -8px color-mix(in srgb, ${tint} 55%, transparent)`,
+                  boxShadow: `0 0 0 2px ${colour}, 0 26px 80px -8px color-mix(in srgb, ${colour} 50%, transparent)`,
                 }}
               >
                 <img
@@ -242,35 +268,31 @@ function FloatBox({
                   fetchPriority="high"
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
                 />
-                {/* Category name across the top of the photo in bold comic letters with a thick
-                    black outline, sized to the box (cqw = 1% of the box width) so it is just as big
-                    on phones. Two stacked copies: the black outline behind, the colour on top, so the
-                    outline never eats into the letters in any browser. */}
+                {/* Category name across the top of the photo, sized to the box
+                    (cqw = 1% of the box width) so it is just as big on phones */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 grid justify-items-center whitespace-nowrap px-1 pt-[6cqw] font-label text-[18cqw] uppercase leading-none tracking-[0.02em] [filter:drop-shadow(1.5px_0_0_#fff)_drop-shadow(-1.5px_0_0_#fff)_drop-shadow(0_1.5px_0_#fff)_drop-shadow(0_-1.5px_0_#fff)_drop-shadow(0_6px_10px_rgba(0,0,0,0.6))]"
+                  className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/45 to-transparent px-[3cqw] pb-[12cqw] pt-[7cqw] text-center"
                 >
                   <span
-                    className="[grid-area:1/1] text-night [-webkit-text-stroke:0.16em_#0b0a0e]"
-                    style={{ textShadow: '0.05em 0.07em 0 #0b0a0e' }}
+                    className="inline-block -rotate-3 -skew-x-[8deg] whitespace-nowrap font-speed text-[11.5cqw] uppercase leading-none [-webkit-text-stroke:0.035em_currentColor] [filter:url(#brush-sm)] md:[filter:url(#brush-md)]"
+                    style={{ color: colour, textShadow: `0 0.05em 0.12em rgba(0,0,0,0.85), 0 0 0.5em ${colour}40` }}
                   >
-                    {category.name}
-                  </span>
-                  <span className="[grid-area:1/1]" style={{ color: `rgb(${ACCENT_STYLES[category.accent].rgb})` }}>
                     {category.name}
                   </span>
                 </span>
               </span>
               <span
                 aria-hidden="true"
-                className={`absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-5 py-2 font-paint text-[17px] leading-none tracking-wide shadow-[0_10px_30px_rgba(0,0,0,0.5)] transition-transform duration-200 group-hover:scale-110 md:-bottom-6 md:px-8 md:py-3.5 md:text-[24px] ${ACCENT_STYLES[category.accent].chip}`}
+                className="absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-5 py-2 font-paint text-[17px] leading-none tracking-wide shadow-[0_10px_30px_rgba(0,0,0,0.5)] transition-transform duration-200 group-hover:scale-110 md:-bottom-6 md:px-8 md:py-3.5 md:text-[24px]"
+                style={buttonColours(colour)}
               >
                 SHOP NOW
               </span>
             </Link>
           ) : (
             <div
-              className={`rounded-[20px] md:rounded-[24px] ${loading ? 'skeleton' : 'bg-plum'}`}
+              className={`rounded-[18px] md:rounded-[24px] ${loading ? 'skeleton' : 'bg-plum'}`}
               style={{ aspectRatio: TALL }}
             />
           )}
@@ -280,13 +302,13 @@ function FloatBox({
       <div
         aria-hidden="true"
         className="float-shadow mx-auto mt-8 h-5 w-[80%] rounded-[50%] blur-xl"
-        style={{ background: tint, animationDelay: `${bobDelay}s` }}
+        style={{ background: colour }}
       />
     </div>
   );
 }
 
-/** Cards drift with the mouse (desktop only, off for reduced motion). */
+/** The boxes drift together with the mouse, without tilting (desktop only, off for reduced motion). */
 function useParallax(ref: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const root = ref.current;
@@ -302,7 +324,7 @@ function useParallax(ref: React.RefObject<HTMLDivElement | null>) {
         const y = e.clientY / window.innerHeight - 0.5;
         root.querySelectorAll<HTMLElement>('[data-depth]').forEach((el) => {
           const d = Number(el.dataset.depth);
-          el.style.transform = `translate(${x * d}px, ${y * d}px) rotateY(${x * 8}deg) rotateX(${-y * 8}deg)`;
+          el.style.transform = `translate(${x * d}px, ${y * d}px)`;
         });
       });
     };

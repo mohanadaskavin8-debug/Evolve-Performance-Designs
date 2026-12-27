@@ -7,20 +7,39 @@ import { percentLabel, salePrice, useSale } from '@/lib/sale';
 import { INTRO_MS, introWillPlay } from '@/components/SiteIntro';
 import { cn } from '@/lib/utils';
 
-const GOLD_GLOW = '0 0 14px rgba(255,178,62,0.55), 0 2px 6px rgba(0,0,0,0.6)';
-
-/** "ON SALE" in bold gold brush letters, like a sticker slapped on the photo. */
-export function OnSaleTag({ className }: { className?: string }) {
+/**
+ * A gold price tag (like the 🏷️ emoji) in the corner of product photos during
+ * a sale. The owner asked for the symbol instead of the words on the cards;
+ * product pages still say ON SALE. Screen readers hear "On sale".
+ */
+export function SaleTagIcon({ className }: { className?: string }) {
   return (
     <span
-      className={cn(
-        'pointer-events-none inline-block rotate-[4deg] rounded-lg bg-night/85 px-2.5 py-1.5 font-paint text-[16px] uppercase leading-none tracking-wide text-gold shadow-[0_6px_20px_rgba(0,0,0,0.45)] ring-1 ring-gold/50 backdrop-blur-sm md:px-3.5 md:py-2 md:text-[22px]',
-        className,
-      )}
-      style={{ textShadow: GOLD_GLOW }}
+      className={cn('pointer-events-none inline-block', className)}
+      role="img"
+      aria-label="On sale"
       data-testid="tag-on-sale"
     >
-      {SITE.sale.badge}
+      <svg
+        viewBox="0 0 48 48"
+        className="h-9 w-9 md:h-11 md:w-11"
+        aria-hidden="true"
+        style={{ filter: 'drop-shadow(0 3px 5px rgba(0,0,0,0.65)) drop-shadow(0 0 10px rgba(255,178,62,0.45))' }}
+      >
+        {/* Drawn pointing left, then turned so the point and string face up-left */}
+        <g transform="translate(24 24) rotate(45) translate(-18 -11)">
+          <path d="M10 11 C 3 11, -2 5, -4 1" fill="none" stroke="#fff1d6" strokeWidth="2.2" strokeLinecap="round" />
+          <path
+            d="M1 11 L10 2 H35 V20 H10 Z"
+            fill="#ffb23e"
+            stroke="#5c3700"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          <path d="M13 6.5 H32" stroke="#ffe0a3" strokeWidth="2" strokeLinecap="round" opacity="0.9" />
+          <circle cx="9.5" cy="11" r="2.6" fill="#0b0a0e" stroke="#5c3700" strokeWidth="1.2" />
+        </g>
+      </svg>
     </span>
   );
 }
