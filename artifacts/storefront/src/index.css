@@ -4,7 +4,6 @@
 @import '@fontsource/zen-kaku-gothic-new/latin-500.css';
 @import '@fontsource/zen-kaku-gothic-new/latin-700.css';
 @import '@fontsource/knewave/latin-400.css';
-@import '@fontsource/protest-revolution/latin-400.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -71,9 +70,6 @@
   --font-display: var(--app-font-display);
   --font-mono: var(--app-font-mono);
   --font-paint: 'Knewave', var(--app-font-display);
-  /* Rough brush letters for the hero's ELBOW WRAPS / WRIST WRAPS labels and SEASON 1
-     (Protest Revolution, the owner's pick, to match their concept) */
-  --font-speed: 'Protest Revolution', var(--app-font-display);
 
   --radius-sm: calc(var(--radius) - 8px);
   --radius-md: calc(var(--radius) - 4px);
@@ -221,6 +217,11 @@
   opacity: 0;
   transform: translateY(0.5em) rotate(6deg);
   animation: rise 0.7s cubic-bezier(0.2, 0.9, 0.2, 1.2) forwards;
+}
+/* Drawn letters (the traced SEASON 1) turn around their own middle */
+.rise-path {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
 }
 @keyframes rise {
   to { opacity: 1; transform: none; }

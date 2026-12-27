@@ -21,7 +21,7 @@ import { useSale } from '@/lib/sale';
 import { SaleSticker } from '@/components/Sale';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { shopifySized } from '@/components/ProductPhoto';
-import { RisingText } from '@/components/RisingText';
+import { BrushLabel, SeasonOneTitle, hasBrushLabel } from '@/components/BrushLettering';
 import { SprayLine } from '@/components/SprayLine';
 import { ShopUnavailable } from '@/components/ShopUnavailable';
 
@@ -32,13 +32,6 @@ import { ShopUnavailable } from '@/components/ShopUnavailable';
  */
 const WIDE = 16 / 9;
 const TALL = 4 / 5;
-
-/** "SEASON 1" letters fade from hot pink to purple, with a blue 1, as on the mailer bags. */
-const TITLE_COLOURS = ['#ff2e93', '#fb31ae', '#ee35c9', '#d43ae2', '#b33df2', '#9440fb', '#3d8bff'];
-const titleLetter = (i: number) => ({
-  color: TITLE_COLOURS[Math.min(i, TITLE_COLOURS.length - 1)],
-  textShadow: `0 0 22px ${TITLE_COLOURS[Math.min(i, TITLE_COLOURS.length - 1)]}55`,
-});
 
 export default function Home() {
   const { data, isLoading, isError } = useAllProducts();
@@ -132,11 +125,10 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
         />
       </div>
 
-      <h1 className="relative isolate mx-auto mt-9 w-fit px-[0.15em] font-speed text-[clamp(56px,9vw,112px)] uppercase leading-[1.15] md:mt-10">
-        {/* Slanted brush letters, as in the owner's concept */}
-        <span className="inline-block -skew-x-[8deg] [-webkit-text-stroke:0.035em_currentColor]">
-          <RisingText lines={['Season 1']} stagger={70} startDelay={450} charStyle={titleLetter} />
-        </span>
+      <h1 className="relative isolate mx-auto mt-9 w-fit px-[0.15em] py-[0.08em] text-[clamp(56px,9vw,112px)] leading-none md:mt-10">
+        {/* Lettering traced from the owner's concept */}
+        <span className="sr-only">Season 1</span>
+        <SeasonOneTitle className="block" />
         <SpeedStreaks className="-left-[0.9em] text-[#ff2e93]" />
         <SpeedStreaks className="-right-[0.9em] -scale-x-100 text-[#d43ae2]" />
         <SprayLine
@@ -194,7 +186,7 @@ function buttonColours(hex: string): CSSProperties {
 /**
  * A photo box that floats gently up and down and catches a sweep of light now
  * and then. It is labelled with its category ("ELBOW WRAPS", "WRIST WRAPS") in
- * slanted brush letters, and its label, frame, glow and SHOP NOW button all take
+ * the lettering traced from the owner's concept, and its label, frame, glow and SHOP NOW button all take
  * the box's colour (from `site.ts`, picked to suit the photo). SHOP NOW opens
  * the category. The box takes the photo's exact shape, so nothing is cut off.
  */
@@ -249,14 +241,25 @@ function FloatBox({
                     (cqw = 1% of the box width) so it is just as big on phones */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/45 to-transparent px-[3cqw] pb-[12cqw] pt-[7cqw] text-center"
+                  className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/45 to-transparent px-[3cqw] pb-[12cqw] pt-[6cqw] text-center"
                 >
-                  <span
-                    className="inline-block -rotate-3 -skew-x-[8deg] whitespace-nowrap font-speed text-[13.5cqw] uppercase leading-none [-webkit-text-stroke:0.035em_currentColor]"
-                    style={{ color: colour, textShadow: `0 0.05em 0.12em rgba(0,0,0,0.85), 0 0 0.5em ${colour}40` }}
-                  >
-                    {category.name}
-                  </span>
+                  {hasBrushLabel(slug) ? (
+                    <BrushLabel
+                      slug={slug}
+                      colour={colour}
+                      className="mx-auto block -rotate-[4deg]"
+                      style={{
+                        filter: `drop-shadow(0 2px 2px rgba(0,0,0,0.85)) drop-shadow(0 0 12px ${colour}55)`,
+                      }}
+                    />
+                  ) : (
+                    <span
+                      className="inline-block -rotate-3 whitespace-nowrap font-display text-[10cqw] uppercase leading-none"
+                      style={{ color: colour, textShadow: '0 0.05em 0.12em rgba(0,0,0,0.85)' }}
+                    >
+                      {category.name}
+                    </span>
+                  )}
                 </span>
               </span>
               <span
