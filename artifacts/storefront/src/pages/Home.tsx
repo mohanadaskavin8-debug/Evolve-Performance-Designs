@@ -242,17 +242,23 @@ function FloatBox({
                   fetchPriority="high"
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
                 />
-                {/* Category name painted across the top of the photo, sized to the box
-                    (cqw = 1% of the box width) so it is just as big on phones */}
+                {/* Category name across the top of the photo in bold comic letters with a thick
+                    black outline, sized to the box (cqw = 1% of the box width) so it is just as big
+                    on phones. Two stacked copies: the black outline behind, the colour on top, so the
+                    outline never eats into the letters in any browser. */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 whitespace-nowrap bg-gradient-to-b from-black/75 to-transparent px-1 pb-[14cqw] pt-[6cqw] text-center font-paint text-[14cqw] uppercase leading-none"
-                  style={{
-                    color: `rgb(${ACCENT_STYLES[category.accent].rgb})`,
-                    textShadow: `0 2px 10px rgba(0,0,0,0.9), 0 0 24px rgba(${ACCENT_STYLES[category.accent].rgb},0.45)`,
-                  }}
+                  className="pointer-events-none absolute inset-x-0 top-0 grid justify-items-center whitespace-nowrap px-1 pt-[6cqw] font-label text-[18cqw] uppercase leading-none tracking-[0.02em] [filter:drop-shadow(1.5px_0_0_#fff)_drop-shadow(-1.5px_0_0_#fff)_drop-shadow(0_1.5px_0_#fff)_drop-shadow(0_-1.5px_0_#fff)_drop-shadow(0_6px_10px_rgba(0,0,0,0.6))]"
                 >
-                  {category.name}
+                  <span
+                    className="[grid-area:1/1] text-night [-webkit-text-stroke:0.16em_#0b0a0e]"
+                    style={{ textShadow: '0.05em 0.07em 0 #0b0a0e' }}
+                  >
+                    {category.name}
+                  </span>
+                  <span className="[grid-area:1/1]" style={{ color: `rgb(${ACCENT_STYLES[category.accent].rgb})` }}>
+                    {category.name}
+                  </span>
                 </span>
               </span>
               <span
