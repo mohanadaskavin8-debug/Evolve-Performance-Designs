@@ -104,7 +104,6 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
 
   return (
     <section className="relative isolate mx-auto max-w-[1440px] px-5 pb-16 pt-8 text-center md:px-12 md:pb-24 md:pt-6">
-      <BrushFilters />
       {/* Spotlight behind the boxes */}
       <div
         aria-hidden="true"
@@ -133,9 +132,9 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
         />
       </div>
 
-      <h1 className="relative isolate mx-auto mt-9 w-fit px-[0.15em] font-speed text-[clamp(52px,8.5vw,104px)] uppercase leading-[1.15] md:mt-10">
-        {/* Slanted speed-brush letters with frayed edges, as in the owner's concept */}
-        <span className="inline-block -skew-x-[8deg] [-webkit-text-stroke:0.035em_currentColor] [filter:url(#brush-sm)] md:[filter:url(#brush-md)]">
+      <h1 className="relative isolate mx-auto mt-9 w-fit px-[0.15em] font-speed text-[clamp(56px,9vw,112px)] uppercase leading-[1.15] md:mt-10">
+        {/* Slanted brush letters, as in the owner's concept */}
+        <span className="inline-block -skew-x-[8deg] [-webkit-text-stroke:0.035em_currentColor]">
           <RisingText lines={['Season 1']} stagger={70} startDelay={450} charStyle={titleLetter} />
         </span>
         <SpeedStreaks className="-left-[0.9em] text-[#ff2e93]" />
@@ -169,28 +168,6 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
   );
 }
 
-/**
- * The frayed "speed brush" edge on the hero lettering, used as CSS
- * `filter: url(#brush-…)`. It nudges the letters' edges along fine horizontal
- * streaks, like a dry brush dragged fast. A lighter one for small letters.
- */
-function BrushFilters() {
-  const filters = [
-    { id: 'brush-sm', frequency: '0.02 0.9', scale: 4 },
-    { id: 'brush-md', frequency: '0.012 0.5', scale: 7 },
-  ];
-  return (
-    <svg aria-hidden="true" width="0" height="0" className="absolute">
-      {filters.map((f) => (
-        <filter key={f.id} id={f.id} x="-5%" y="-20%" width="110%" height="140%">
-          <feTurbulence type="fractalNoise" baseFrequency={f.frequency} numOctaves={3} seed={9} result="noise" />
-          <feDisplacementMap in="SourceGraphic" in2="noise" scale={f.scale} xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      ))}
-    </svg>
-  );
-}
-
 /** Two tapered speed streaks beside "SEASON 1" (drawn for the left side; mirror for the right). */
 function SpeedStreaks({ className = '' }: { className?: string }) {
   return (
@@ -217,7 +194,7 @@ function buttonColours(hex: string): CSSProperties {
 /**
  * A photo box that floats gently up and down and catches a sweep of light now
  * and then. It is labelled with its category ("ELBOW WRAPS", "WRIST WRAPS") in
- * speed-brush letters, and its label, frame, glow and SHOP NOW button all take
+ * slanted brush letters, and its label, frame, glow and SHOP NOW button all take
  * the box's colour (from `site.ts`, picked to suit the photo). SHOP NOW opens
  * the category. The box takes the photo's exact shape, so nothing is cut off.
  */
@@ -275,7 +252,7 @@ function FloatBox({
                   className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/45 to-transparent px-[3cqw] pb-[12cqw] pt-[7cqw] text-center"
                 >
                   <span
-                    className="inline-block -rotate-3 -skew-x-[8deg] whitespace-nowrap font-speed text-[11.5cqw] uppercase leading-none [-webkit-text-stroke:0.035em_currentColor] [filter:url(#brush-sm)] md:[filter:url(#brush-md)]"
+                    className="inline-block -rotate-3 -skew-x-[8deg] whitespace-nowrap font-speed text-[13.5cqw] uppercase leading-none [-webkit-text-stroke:0.035em_currentColor]"
                     style={{ color: colour, textShadow: `0 0.05em 0.12em rgba(0,0,0,0.85), 0 0 0.5em ${colour}40` }}
                   >
                     {category.name}
