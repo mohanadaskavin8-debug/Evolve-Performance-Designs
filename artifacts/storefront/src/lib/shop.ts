@@ -48,6 +48,17 @@ export function pickShowcase(products: ShopProduct[], handle: string | undefined
 }
 
 /**
+ * The designs a hero box loops through: the owner's pick first (kept even when
+ * sold out), then the category's other designs that are in stock and have a
+ * photo, in the shop's order.
+ */
+export function showcaseLoop(products: ShopProduct[], handle: string | undefined): ShopProduct[] {
+  const first = pickShowcase(products, handle);
+  if (!first) return [];
+  return [first, ...products.filter((p) => p !== first && p.availableForSale && !!p.imageUrl)];
+}
+
+/**
  * The product photo whose shape best fits a frame that is filled edge to
  * edge (frame width ÷ height), so as little as possible is cropped. A wrist
  * wrap's tall "rolled up" shot goes in tall frames and its wide "laid flat"

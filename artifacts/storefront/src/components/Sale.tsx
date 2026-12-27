@@ -1,10 +1,9 @@
-import { useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { Link } from 'wouter';
 import type { ShopProduct } from '@workspace/api-client-react';
 import { SITE } from '@/content/site';
 import { priceLabel } from '@/lib/shop';
 import { percentLabel, salePrice, useSale } from '@/lib/sale';
-import { INTRO_MS, introWillPlay } from '@/components/SiteIntro';
 import { cn } from '@/lib/utils';
 
 /**
@@ -111,57 +110,5 @@ export function SaleBar() {
         {half('b')}
       </div>
     </Link>
-  );
-}
-
-/** Points of a slightly uneven starburst, like a hand-cut price sticker. */
-const BURST = Array.from({ length: 32 }, (_, i) => {
-  const r = i % 2 === 0 ? 97 - ((i * 7) % 5) : 80 + ((i * 3) % 4);
-  const a = (i / 32) * Math.PI * 2 - Math.PI / 2;
-  return `${(100 + r * Math.cos(a)).toFixed(1)},${(100 + r * Math.sin(a)).toFixed(1)}`;
-}).join(' ');
-
-/** Milliseconds until the logo intro (if it is playing on this page load) is gone. */
-function introTimeLeft(): number {
-  return introWillPlay() ? Math.max(0, INTRO_MS - performance.now()) : 0;
-}
-
-/**
- * A gold "20% OFF" starburst sticker that slaps onto the "SEASON 1" piece
- * once the page has painted in. Sized in em, so it scales with the title.
- */
-export function SaleSticker({ className }: { className?: string }) {
-  const sale = useSale();
-  const [delay] = useState(() => (introTimeLeft() + 1500) / 1000);
-  if (!sale.active) return null;
-  return (
-    <span
-      aria-hidden="true"
-      className={cn('sale-sticker pointer-events-none absolute z-10 block', className)}
-      style={{ '--sticker-delay': `${delay}s` } as CSSProperties}
-      data-testid="sticker-sale"
-    >
-      <svg viewBox="0 0 200 200" className="h-full w-full overflow-visible">
-        <polygon
-          points={BURST}
-          fill="#ffb23e"
-          stroke="#0b0a0e"
-          strokeWidth="6"
-          strokeLinejoin="round"
-          style={{ filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.55)) drop-shadow(0 0 22px rgba(255,178,62,0.45))' }}
-        />
-        <g fill="#0b0a0e" fontFamily="Knewave, sans-serif" textAnchor="middle">
-          <text x="100" y="66" fontSize="21" letterSpacing="1">
-            DEBUT SALE
-          </text>
-          <text x="100" y="132" fontSize="66">
-            {percentLabel(sale)}
-          </text>
-          <text x="100" y="164" fontSize="30" letterSpacing="2">
-            OFF
-          </text>
-        </g>
-      </svg>
-    </span>
   );
 }

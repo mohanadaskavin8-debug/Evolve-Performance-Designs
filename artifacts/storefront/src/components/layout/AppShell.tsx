@@ -223,13 +223,16 @@ function Footer() {
             <img src={LOGO} alt="" className="h-11 w-11 object-contain" />
             <span className="font-display text-2xl">{SITE.logoWord}</span>
           </Link>
-          <p className="mt-4 max-w-sm text-haze">{SITE.tagline}</p>
-          <a
-            href={`mailto:${SITE.supportEmail}`}
-            className="mt-4 inline-block break-all text-aqua underline-offset-4 hover:underline"
-          >
-            {SITE.supportEmail}
-          </a>
+          <p className="mt-4 max-w-sm text-haze">
+            {SITE.tagline}{' '}
+            <a
+              href={`mailto:${SITE.supportEmail}`}
+              className="whitespace-nowrap text-aqua underline-offset-4 hover:underline"
+              data-testid="link-footer-email"
+            >
+              {SITE.supportEmail}
+            </a>
+          </p>
         </div>
         <FooterColumn
           title="Shop"

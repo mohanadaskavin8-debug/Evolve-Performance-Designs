@@ -33,7 +33,7 @@ const PREVIEW_CHECKOUT_URL = 'preview:checkout';
  * The preview shows the store-wide sale as it will look once the owner turns
  * it on in Shopify (an automatic "Amount off order" discount, see README).
  */
-const PREVIEW_SALE: ShopSale = { active: true, percentOff: 20, title: 'Debut Limited Time Sale' };
+const PREVIEW_SALE: ShopSale = { active: true, percentOff: 10, title: 'Debut Limited Time Sale' };
 
 const reply = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });

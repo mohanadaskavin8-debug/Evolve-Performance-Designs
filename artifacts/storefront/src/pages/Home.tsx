@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'wouter';
 import {
   useListFeaturedShopProducts,
@@ -11,14 +11,13 @@ import {
   photoAspect,
   photoFor,
   pickProduct,
-  pickShowcase,
+  showcaseLoop,
   productsInCategory,
   useAllProducts,
 } from '@/lib/shop';
 import { getProductImage } from '@/lib/utils';
 import { SITE } from '@/content/site';
 import { useSale } from '@/lib/sale';
-import { SaleSticker } from '@/components/Sale';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { shopifySized } from '@/components/ProductPhoto';
 import { BrushLabel, SeasonOneTitle, hasBrushLabel } from '@/components/BrushLettering';
@@ -111,14 +110,14 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
       <div ref={stageRef} className="relative mx-auto flex max-w-[1000px] items-start justify-center gap-4 md:gap-16">
         <FloatBox
           slug="elbow-wraps"
-          product={pickShowcase(elbows, SITE.home.heroElbow)}
+          products={showcaseLoop(elbows, SITE.home.heroElbow)}
           colour={SITE.home.heroElbowColour}
           loading={loading}
           delay={0.15}
         />
         <FloatBox
           slug="wrist-wraps"
-          product={pickShowcase(wraps, SITE.home.heroWrist)}
+          products={showcaseLoop(wraps, SITE.home.heroWrist)}
           colour={SITE.home.heroWristColour}
           loading={loading}
           delay={0.35}
@@ -139,15 +138,7 @@ function Hero({ elbows, wraps, loading }: { elbows: ShopProduct[]; wraps: ShopPr
           drips={4}
           className="absolute -bottom-[0.22em] left-[6%] -z-10 h-[0.42em] w-[90%]"
         />
-        {/* During a sale, a "20% OFF" sticker slapped on the piece */}
-        <SaleSticker className="-right-[0.3em] -top-[0.75em] h-[0.95em] w-[0.95em] md:-right-[1.15em] md:-top-[0.5em] md:h-[1em] md:w-[1em]" />
       </h1>
-      <p
-        className="fade-in mt-7 font-display text-[clamp(17px,2.4vw,30px)] text-paper/85 md:mt-9"
-        style={{ animationDelay: '1.1s', textShadow: '0 2px 18px rgba(0,0,0,0.9)' }}
-      >
-        One-time Limited Edition Drop
-      </p>
       <div className="fade-in mt-8 flex flex-wrap justify-center gap-3.5" style={{ animationDelay: '1.3s' }}>
         <Link href="/products" className="btn btn-primary">
           Shop the drop
@@ -184,21 +175,26 @@ function buttonColours(hex: string): CSSProperties {
 }
 
 /**
- * A photo box that floats gently up and down and catches a sweep of light now
- * and then. It is labelled with its category ("ELBOW WRAPS", "WRIST WRAPS") in
- * the lettering traced from the owner's concept, and its label, frame, glow and SHOP NOW button all take
- * the box's colour (from `site.ts`, picked to suit the photo). SHOP NOW opens
- * the category. The box takes the photo's exact shape, so nothing is cut off.
+ * A photo box that floats gently up and down while a sweep of light crosses it
+ * every few seconds. Each time the light passes, the box changes to the next
+ * design in its category, round and round (it starts on the owner's pick).
+ * The loop holds still while the box is hovered or focused, and for visitors
+ * who prefer reduced motion. It is labelled with its category ("ELBOW WRAPS",
+ * "WRIST WRAPS") in the lettering traced from the owner's concept, and its
+ * label, frame, glow and SHOP NOW button all take the box's colour (from
+ * `site.ts`). SHOP NOW opens the category. The box takes the first photo's
+ * shape (every design has the same tall photo), so nothing is cut off.
  */
 function FloatBox({
   slug,
-  product,
+  products,
   colour,
   loading,
   delay,
 }: {
   slug: CategorySlug;
-  product: ShopProduct | undefined;
+  /** The designs to loop through, the first one shown first. */
+  products: ShopProduct[];
   /** The box's colour, as #rrggbb. */
   colour: string;
   loading: boolean;
@@ -206,8 +202,31 @@ function FloatBox({
   delay: number;
 }) {
   const category = getCategory(slug)!;
-  const photo = product ? photoFor(product, TALL) : null;
-  const aspect = product ? photoAspect(product, photo, TALL) : TALL;
+  const count = products.length;
+  const [step, setStep] = useState(0);
+  const [leaving, setLeaving] = useState<number | null>(null);
+  const [paused, setPaused] = useState(false);
+  const current = count ? step % count : 0;
+  const first = products[0];
+  const firstPhoto = first ? photoFor(first, TALL) : null;
+  const aspect = first ? photoAspect(first, firstPhoto, TALL) : TALL;
+
+  // The design that was just replaced stays underneath until the new one has faded in.
+  useEffect(() => {
+    if (leaving === null) return;
+    const t = window.setTimeout(() => setLeaving(null), 900);
+    return () => window.clearTimeout(t);
+  }, [leaving]);
+
+  /** Each sweep of light starts with the light across the middle: change design then. */
+  const onSweep = (e: React.AnimationEvent) => {
+    if (e.animationName !== 'sheen-loop' || paused || count < 2) return;
+    setLeaving(current);
+    setStep((n) => n + 1);
+  };
+
+  // Photos in the box: the one on show, the one fading out, and the next one (loading ahead)
+  const shown = count ? [...new Set([leaving ?? current, current, (current + 1) % count])] : [];
 
   return (
     // Outer: flies in. Middle: follows the mouse. Inner: floats.
@@ -217,31 +236,49 @@ function FloatBox({
     >
       <div data-depth="24" className="transition-transform duration-200 ease-out will-change-transform">
         <div className="float-bob">
-          {product && photo ? (
+          {first && firstPhoto ? (
             <Link
               href={`/category/${slug}`}
               className="group relative block"
               data-testid={`float-${slug}`}
               aria-label={`Shop ${category.name}`}
+              onMouseEnter={() => setPaused(true)}
+              onMouseLeave={() => setPaused(false)}
+              onFocus={() => setPaused(true)}
+              onBlur={() => setPaused(false)}
             >
               <span
-                className="sheen @container relative block overflow-hidden rounded-[18px] bg-plum md:rounded-[24px]"
+                className="sheen-loop @container relative isolate block overflow-hidden rounded-[18px] bg-plum md:rounded-[24px]"
                 style={{
                   aspectRatio: aspect,
                   boxShadow: `0 0 0 2px ${colour}, 0 26px 80px -8px color-mix(in srgb, ${colour} 50%, transparent)`,
                 }}
+                onAnimationIteration={onSweep}
               >
-                <img
-                  src={shopifySized(photo, 800)}
-                  alt={product.title}
-                  fetchPriority="high"
-                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.06]"
-                />
+                {shown.map((n) => {
+                  const p = products[n];
+                  const role = n === current ? 'current' : n === leaving ? 'leaving' : 'next';
+                  return (
+                    <img
+                      key={p.id}
+                      src={shopifySized(photoFor(p, TALL) ?? '', 800)}
+                      alt={role === 'current' ? p.title : ''}
+                      aria-hidden={role === 'current' ? undefined : true}
+                      fetchPriority={n === 0 ? 'high' : undefined}
+                      className="absolute inset-0 h-full w-full object-cover transition-[opacity,transform] duration-700 group-hover:scale-[1.06]"
+                      style={{
+                        opacity: role === 'next' ? 0 : 1,
+                        zIndex: role === 'current' ? 2 : role === 'leaving' ? 1 : 0,
+                      }}
+                      data-testid={role === 'current' ? `float-photo-${slug}` : undefined}
+                    />
+                  );
+                })}
                 {/* Category name across the top of the photo, sized to the box
                     (cqw = 1% of the box width) so it is just as big on phones */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/45 to-transparent px-[3cqw] pb-[12cqw] pt-[6cqw] text-center"
+                  className="pointer-events-none absolute inset-x-0 top-0 z-[3] bg-gradient-to-b from-black/45 to-transparent px-[3cqw] pb-[12cqw] pt-[6cqw] text-center"
                 >
                   {hasBrushLabel(slug) ? (
                     <BrushLabel
