@@ -1,4 +1,4 @@
-import { Link, useRoute } from 'wouter';
+import { Link, useRoute, useSearch } from 'wouter';
 import { ACCENT_STYLES, CATEGORIES, getCategory } from '@/lib/categories';
 import { fromPrice, joinList, productsInCategory, shortSize, sizesOffered, useAllProducts } from '@/lib/shop';
 import { percentLabel, useSale } from '@/lib/sale';
@@ -6,16 +6,23 @@ import { SITE } from '@/content/site';
 import { PageIntro } from '@/components/PageIntro';
 import { ProductGrid } from '@/components/ProductGrid';
 import NotFound from '@/pages/not-found';
+import { EDITIONS, editionOf, type EditionKey } from '@/content/editions';
+import { cn } from '@/lib/utils';
 
 export default function Category() {
   const [, params] = useRoute('/category/:slug');
   const category = getCategory(params?.slug);
   const { data, isLoading, isError } = useAllProducts();
   const sale = useSale();
+  const wanted = new URLSearchParams(useSearch()).get('edition');
 
   if (!category) return <NotFound />;
 
-  const products = productsInCategory(data?.products ?? [], category.slug);
+  // Wraps can be filtered by edition (COMP / ADVANCED) once designs are tagged in Shopify.
+  const all = productsInCategory(data?.products ?? [], category.slug);
+  const editions = (['comp', 'advanced'] as EditionKey[]).filter((e) => all.some((p) => editionOf(p) === e));
+  const edition = editions.find((e) => e === wanted) ?? null;
+  const products = edition ? all.filter((p) => editionOf(p) === edition) : all;
   const others = CATEGORIES.filter((c) => c.slug !== category.slug);
   const price = fromPrice(products, sale);
   const sizes = sizesOffered(products).map(shortSize);
@@ -36,6 +43,32 @@ export default function Category() {
       </PageIntro>
 
       <section className="mx-auto max-w-[1440px] px-5 md:px-12">
+        {editions.length > 0 && (
+          <nav aria-label="Edition" className="mb-7 flex flex-wrap gap-2.5" data-testid="filter-edition">
+            <Link
+              href={`/category/${category.slug}`}
+              className={cn('chip', !edition && 'bg-paper text-night')}
+              aria-current={!edition ? 'page' : undefined}
+            >
+              All designs
+            </Link>
+            {editions.map((e) => (
+              <Link
+                key={e}
+                href={`/category/${category.slug}?edition=${e}`}
+                className="chip font-display tracking-[0.12em]"
+                style={
+                  e === edition
+                    ? { background: EDITIONS[e].colour, color: '#0b0a0e' }
+                    : { color: EDITIONS[e].colour, boxShadow: `inset 0 0 0 1.5px ${EDITIONS[e].colour}` }
+                }
+                aria-current={e === edition ? 'page' : undefined}
+              >
+                {EDITIONS[e].label}
+              </Link>
+            ))}
+          </nav>
+        )}
         <ProductGrid products={products} loading={isLoading} error={isError} />
       </section>
 

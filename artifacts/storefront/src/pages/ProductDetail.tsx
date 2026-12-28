@@ -13,6 +13,8 @@ import { useImageAspect, useImageAspects } from '@/lib/photo';
 import { hasRealOptions, moneyShort, productsInCategory, useAllProducts } from '@/lib/shop';
 import { SITE } from '@/content/site';
 import { rarityOf } from '@/content/rarity';
+import { editionOf, editionWriteUp } from '@/content/editions';
+import { EditionDetails, EditionLabel } from '@/components/Editions';
 import { percentLabel, salePrice, useSale } from '@/lib/sale';
 import { ProductPhoto, shopifySized } from '@/components/ProductPhoto';
 import { ProductCard } from '@/components/ProductCard';
@@ -71,6 +73,8 @@ function ProductView({ product }: { product: ShopProductDetail }) {
   const now = price != null ? salePrice(price, sale) : undefined;
   const was = sale.active ? price : compareAt && price != null && compareAt > price ? compareAt : null;
   const rarity = rarityOf(product.handle);
+  const edition = editionOf(product);
+  const editionText = editionWriteUp(edition, category?.slug);
 
   const buttonRef = useRef<HTMLDivElement>(null);
   const [buttonVisible, setButtonVisible] = useState(true);
@@ -162,11 +166,14 @@ function ProductView({ product }: { product: ShopProductDetail }) {
           <Gallery images={images} title={product.title} />
 
           <div className="lg:sticky lg:top-28 lg:self-start">
-            {category && (
-              <Link href={`/category/${category.slug}`} className={cn('chip', ACCENT_STYLES[category.accent].chip)}>
-                {category.name}
-              </Link>
-            )}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {category && (
+                <Link href={`/category/${category.slug}`} className={cn('chip', ACCENT_STYLES[category.accent].chip)}>
+                  {category.name}
+                </Link>
+              )}
+              {edition && <EditionLabel edition={edition} className="px-3.5 py-2 text-[13px]" />}
+            </div>
             <h1
               className="mt-4 text-[40px] leading-[1.02] md:text-[56px]"
               style={{ textShadow: '0 0 36px color-mix(in srgb, var(--glow, #ff4fa3) 45%, transparent)' }}
@@ -273,6 +280,8 @@ function ProductView({ product }: { product: ShopProductDetail }) {
                 <ShieldCheck className="h-5 w-5 text-aqua" aria-hidden="true" /> Secure checkout by Shopify
               </li>
             </ul>
+
+            {editionText && <EditionDetails writeUp={editionText} />}
 
             {product.description && (
               <div className="mt-9 border-t border-paper/10 pt-7">

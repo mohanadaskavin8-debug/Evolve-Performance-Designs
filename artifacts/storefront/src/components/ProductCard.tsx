@@ -9,6 +9,8 @@ import { useSale } from '@/lib/sale';
 import { getProductImage } from '@/lib/utils';
 import { ProductPhoto } from '@/components/ProductPhoto';
 import { CardPrice, SaleTagIcon } from '@/components/Sale';
+import { EditionLabel } from '@/components/Editions';
+import { editionOf } from '@/content/editions';
 
 export function ProductCard({ product, priority = false }: { product: ShopProduct; priority?: boolean }) {
   const category = getCategory(categorizeProduct(product));
@@ -17,6 +19,7 @@ export function ProductCard({ product, priority = false }: { product: ShopProduc
   const href = `/products/${product.handle}`;
   const soldOut = !product.availableForSale;
   const sale = useSale();
+  const edition = editionOf(product);
   // The box takes the main photo's own shape, so the photo fills it exactly.
   // On hover it swaps to the second photo only when that has the same shape;
   // otherwise the photo just zooms in a little.
@@ -44,6 +47,12 @@ export function ProductCard({ product, priority = false }: { product: ShopProduc
           />
         </Link>
         {soldOut && <span className="chip absolute left-3 top-3 bg-night/80 text-paper">Sold out</span>}
+        {edition && (
+          <EditionLabel
+            edition={edition}
+            className="pointer-events-none absolute left-2.5 top-2.5 md:left-3 md:top-3"
+          />
+        )}
         {sale.active && <SaleTagIcon className="absolute right-2 top-2 md:right-2.5 md:top-2.5" />}
         {!soldOut && <QuickAdd product={product} />}
       </div>

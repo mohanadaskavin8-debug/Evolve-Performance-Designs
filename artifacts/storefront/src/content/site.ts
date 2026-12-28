@@ -55,12 +55,5 @@ export const SITE = {
     heroElbowColour: '#d3d6dd',
     heroWrist: 'wrist-wraps',
     heroWristColour: '#e0384f',
-    /**
-     * Photos for the three "Pick your gear" panels. "midnight-assassin" is
-     * Knights Demise, "hellbound" is Blast Off, "creed-copy" is Komodo Dragon.
-     */
-    strapsPanel: 'midnight-assassin',
-    wrapsPanel: 'hellbound',
-    elbowPanel: 'creed-copy',
   },
 };

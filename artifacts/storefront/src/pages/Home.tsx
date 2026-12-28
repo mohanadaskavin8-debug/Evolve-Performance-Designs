@@ -5,31 +5,28 @@ import {
   getListFeaturedShopProductsQueryKey,
   type ShopProduct,
 } from '@workspace/api-client-react';
-import { ACCENT_STYLES, getCategory, type CategoryDef, type CategorySlug } from '@/lib/categories';
+import { getCategory, type CategorySlug } from '@/lib/categories';
 import {
-  fromPrice,
   photoAspect,
   photoFor,
-  pickProduct,
   showcaseLoop,
   productsInCategory,
   useAllProducts,
 } from '@/lib/shop';
 import { getProductImage } from '@/lib/utils';
 import { SITE } from '@/content/site';
-import { useSale } from '@/lib/sale';
 import { ProductCard, ProductCardSkeleton } from '@/components/ProductCard';
 import { shopifySized } from '@/components/ProductPhoto';
 import { BrushLabel, SeasonOneTitle, hasBrushLabel } from '@/components/BrushLettering';
 import { SprayLine } from '@/components/SprayLine';
 import { ShopUnavailable } from '@/components/ShopUnavailable';
+import { EditionsSection } from '@/components/Editions';
 
 /**
- * Photo shapes (width ÷ height). Every product has a tall "rolled up" photo
- * (4:5) and a wide "laid flat" one (16:9). `photoFor` picks whichever fits a
- * frame best, and frames then take that photo's exact shape.
+ * Photo shape (width ÷ height). Every product has a tall "rolled up" photo
+ * (4:5) and a wide "laid flat" one (16:9); the home page uses the tall one,
+ * and `photoFor` picks it, so frames take that photo's exact shape.
  */
-const WIDE = 16 / 9;
 const TALL = 4 / 5;
 
 export default function Home() {
@@ -51,37 +48,7 @@ export default function Home() {
         <MarqueeRow products={mix(elbows, wraps, straps)} loading={isLoading} />
       )}
 
-      <section className="mx-auto max-w-[1440px] px-5 pt-20 md:px-12 md:pt-24">
-        <h2 className="section-title relative isolate w-fit">
-          Pick your gear
-          <SprayLine
-            color="#ff2e93"
-            seed={11}
-            className="absolute -bottom-[0.32em] -left-[0.2em] -z-10 h-[0.6em] w-[108%]"
-          />
-        </h2>
-        <p className="mt-2 max-w-2xl text-haze">
-          Straps lock your grip on pulls. Wraps keep your wrists stacked on presses. Elbow wraps keep your elbows snug
-          when the weight gets heavy.
-        </p>
-        <div className="mt-9 grid gap-5 lg:grid-cols-3 lg:gap-6">
-          {(
-            [
-              ['lifting-straps', straps, SITE.home.strapsPanel],
-              ['wrist-wraps', wraps, SITE.home.wrapsPanel],
-              ['elbow-wraps', elbows, SITE.home.elbowPanel],
-            ] as const
-          ).map(([slug, list, handle]) => (
-            <CategorySign
-              key={slug}
-              category={getCategory(slug)!}
-              products={list}
-              art={pickProduct(list, handle)}
-              loading={isLoading}
-            />
-          ))}
-        </div>
-      </section>
+      <EditionsSection wraps={wraps} elbows={elbows} />
 
       <NewestDesigns total={products.length} />
     </div>
@@ -410,58 +377,6 @@ function MarqueeRow({ products, loading }: { products: ShopProduct[]; loading: b
         })}
       </div>
     </div>
-  );
-}
-
-/* ── Category signboards ──────────────────────────────────────────────────── */
-
-function CategorySign({
-  category,
-  products,
-  art,
-  loading,
-}: {
-  category: CategoryDef;
-  products: ShopProduct[];
-  art: ShopProduct | undefined;
-  loading: boolean;
-}) {
-  const accent = ACCENT_STYLES[category.accent];
-  const count = products.length;
-  const price = fromPrice(products, useSale());
-  // The wide "laid flat" shot, in a box of exactly its shape.
-  const photo = art ? photoFor(art, WIDE) : null;
-  const aspect = art ? photoAspect(art, photo, WIDE) : WIDE;
-  // Phones: photo above the text. Tablets: side by side. Desktops: three columns, photo on top.
-  return (
-    <Link
-      href={`/category/${category.slug}`}
-      data-testid={`sign-${category.slug}`}
-      className="accent-ring flicker-on-hover group flex flex-col overflow-hidden rounded-[28px] bg-plum/60 md:flex-row lg:flex-col"
-      style={{ '--accent': `rgb(${accent.rgb})` } as CSSProperties}
-    >
-      <div
-        className={`relative w-full shrink-0 overflow-hidden md:w-[55%] lg:w-full ${!art && loading ? 'skeleton' : 'bg-plum'}`}
-        style={{ aspectRatio: aspect }}
-      >
-        {art && photo && (
-          <img
-            src={shopifySized(getProductImage(art.handle, photo), 900)}
-            alt=""
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-          />
-        )}
-      </div>
-      <div className="flex flex-1 flex-col justify-center p-6 md:p-8 lg:p-7">
-        <h3 className="text-[30px] leading-tight md:text-4xl">{category.name}</h3>
-        <p className="mt-2 text-haze">{category.tagline}</p>
-        <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          {count > 0 && <span className="chip">{count} designs</span>}
-          {price && <span className={`chip ${accent.chip}`}>From {price}</span>}
-        </div>
-      </div>
-    </Link>
   );
 }
 
