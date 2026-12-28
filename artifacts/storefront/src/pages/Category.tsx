@@ -8,6 +8,7 @@ import { ProductGrid } from '@/components/ProductGrid';
 import NotFound from '@/pages/not-found';
 import { EDITIONS, editionOf, type EditionKey } from '@/content/editions';
 import { cn } from '@/lib/utils';
+import { EditionLettering } from '@/components/BrushLettering';
 
 export default function Category() {
   const [, params] = useRoute('/category/:slug');
@@ -56,15 +57,17 @@ export default function Category() {
               <Link
                 key={e}
                 href={`/category/${category.slug}?edition=${e}`}
-                className="chip font-display tracking-[0.12em]"
-                style={
-                  e === edition
-                    ? { background: EDITIONS[e].colour, color: '#0b0a0e' }
-                    : { color: EDITIONS[e].colour, boxShadow: `inset 0 0 0 1.5px ${EDITIONS[e].colour}` }
-                }
+                className="chip bg-night/80 px-4 text-[17px] leading-none transition-shadow"
+                style={{
+                  boxShadow:
+                    e === edition
+                      ? `inset 0 0 0 2px ${EDITIONS[e].colour}, 0 0 24px ${EDITIONS[e].colour}55`
+                      : 'inset 0 0 0 1.5px rgb(255 255 255 / 0.16)',
+                }}
                 aria-current={e === edition ? 'page' : undefined}
               >
-                {EDITIONS[e].label}
+                <span className="sr-only">{EDITIONS[e].label}</span>
+                <EditionLettering edition={e} outline={5} className="block -rotate-[4deg]" />
               </Link>
             ))}
           </nav>

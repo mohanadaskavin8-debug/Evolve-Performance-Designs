@@ -46,12 +46,11 @@ export function ProductCard({ product, priority = false }: { product: ShopProduc
             imgClassName={hoverSrc ? undefined : 'group-hover:scale-[1.05]'}
           />
         </Link>
-        {soldOut && <span className="chip absolute left-3 top-3 bg-night/80 text-paper">Sold out</span>}
-        {edition && (
-          <EditionLabel
-            edition={edition}
-            className="pointer-events-none absolute left-2.5 top-2.5 md:left-3 md:top-3"
-          />
+        {(edition || soldOut) && (
+          <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col items-start gap-2.5 md:left-3.5 md:top-3.5">
+            {edition && <EditionLabel edition={edition} className="text-[14px] sm:text-[17px] md:text-[19px]" />}
+            {soldOut && <span className="chip bg-night/80 text-paper">Sold out</span>}
+          </div>
         )}
         {sale.active && <SaleTagIcon className="absolute right-2 top-2 md:right-2.5 md:top-2.5" />}
         {!soldOut && <QuickAdd product={product} />}

@@ -172,7 +172,7 @@ function ProductView({ product }: { product: ShopProductDetail }) {
                   {category.name}
                 </Link>
               )}
-              {edition && <EditionLabel edition={edition} className="px-3.5 py-2 text-[13px]" />}
+              {edition && <EditionLabel edition={edition} className="ml-1 text-[24px] md:text-[27px]" />}
             </div>
             <h1
               className="mt-4 text-[40px] leading-[1.02] md:text-[56px]"

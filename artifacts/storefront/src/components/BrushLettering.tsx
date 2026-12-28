@@ -1,5 +1,6 @@
 import { useId, type CSSProperties } from 'react';
-import { BRUSH_LABELS, SEASON_ONE } from '@/lib/heroLettering';
+import { BRUSH_LABELS, EDITION_LETTERING, SEASON_ONE } from '@/lib/heroLettering';
+import { EDITIONS, type EditionKey } from '@/content/editions';
 
 /** Mixes a #rrggbb colour toward white (amount above 0) or black (below 0). */
 function shade(hex: string, amount: number) {
@@ -65,17 +66,20 @@ export function BrushLabel({
 
 /**
  * "SEASON 1" in the owner's concept lettering: hot pink fading to purple with a
- * blue 1. Each character rises into place one after another (shown at once for
+ * blue 1, outlined in black. Each character rises into place one after another (shown at once for
  * reduced motion). Its height is set in em, so it follows the heading's size.
  */
 export function SeasonOneTitle({
   height = 0.92,
   startDelay = 450,
   stagger = 70,
+  outline = 7,
   className = '',
 }: {
   /** Height in em. */
   height?: number;
+  /** Width of the black outline, in the lettering's units (the word is 97.5 tall); 0 for none. */
+  outline?: number;
   startDelay?: number;
   stagger?: number;
   className?: string;
@@ -107,6 +111,20 @@ export function SeasonOneTitle({
           <stop offset="1" stopColor="#2a5cff" />
         </linearGradient>
       </defs>
+      {/* Black outline (the owner's request): every letter drawn thick in black first, then the colours on top */}
+      {letters.map((d, i) => (
+        <path
+          key={`o${i}`}
+          d={d}
+          fillRule="evenodd"
+          fill="#000"
+          stroke="#000"
+          strokeWidth={outline}
+          strokeLinejoin="round"
+          className="rise-char rise-path"
+          style={{ animationDelay: `${startDelay + i * stagger}ms` }}
+        />
+      ))}
       {letters.map((d, i) => (
         <path
           key={i}
@@ -117,6 +135,54 @@ export function SeasonOneTitle({
           style={{ animationDelay: `${startDelay + i * stagger}ms` }}
         />
       ))}
+    </svg>
+  );
+}
+
+/**
+ * COMP or ADVANCED in the same lettering as the hero's ELBOW WRAPS / WRIST WRAPS,
+ * shaded in the edition's colour and outlined in black so it reads over photos.
+ * `size` is the letters' height in em, so it follows the surrounding font size;
+ * both words share one scale, so COMP and ADVANCED letters are the same height.
+ */
+export function EditionLettering({
+  edition,
+  size = 1,
+  outline = 7,
+  className = '',
+  style,
+}: {
+  edition: EditionKey;
+  /** Height of the letters in em. */
+  size?: number;
+  /** Width of the black outline, in the lettering's units (letters are about 50 tall); 0 for none. */
+  outline?: number;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const id = useSvgId();
+  const { w, h, d } = EDITION_LETTERING[edition];
+  const colour = EDITIONS[edition].colour;
+  const em = size / 50;
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      aria-hidden="true"
+      overflow="visible"
+      className={className}
+      style={{ width: `${w * em}em`, height: `${h * em}em`, ...style }}
+    >
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={shade(colour, 0.55)} />
+          <stop offset="0.55" stopColor={colour} />
+          <stop offset="1" stopColor={shade(colour, -0.22)} />
+        </linearGradient>
+      </defs>
+      {outline > 0 && (
+        <path d={d} fillRule="evenodd" fill="#000" stroke="#000" strokeWidth={outline} strokeLinejoin="round" />
+      )}
+      <path d={d} fill={`url(#${id})`} fillRule="evenodd" />
     </svg>
   );
 }

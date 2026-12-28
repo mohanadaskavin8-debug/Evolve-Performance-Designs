@@ -8,21 +8,23 @@ import { photoAspect, photoFor } from '@/lib/shop';
 import { cn, getProductImage } from '@/lib/utils';
 import { shopifySized } from '@/components/ProductPhoto';
 import { SprayLine } from '@/components/SprayLine';
+import { EditionLettering } from '@/components/BrushLettering';
 
-/** A small COMP / ADVANCED pill in the edition's colour, on a dark backing so it reads over photos. */
+/**
+ * COMP / ADVANCED in the hero's brush lettering, tilted like the hero labels,
+ * with a dark shadow and a glow in the edition's colour so it reads over photos.
+ * The letters are as tall as the font size; set it with a text-[…] class.
+ */
 export function EditionLabel({ edition, className }: { edition: EditionKey; className?: string }) {
   const { label, colour } = EDITIONS[edition];
   return (
     <span
-      className={cn(
-        'inline-flex items-center rounded-full bg-night/85 px-2.5 py-1 font-display text-[11px] leading-none tracking-[0.16em] backdrop-blur-sm',
-        className,
-      )}
-      style={{ color: colour, boxShadow: `inset 0 0 0 1.5px ${colour}` }}
+      className={cn('inline-flex -rotate-[4deg] leading-none', className)}
+      style={{ filter: `drop-shadow(0 2px 3px rgb(0 0 0 / 0.85)) drop-shadow(0 0 10px ${colour}66)` }}
       data-testid="label-edition"
     >
-      <span className="sr-only">Edition: </span>
-      {label}
+      <span className="sr-only">Edition: {label}</span>
+      <EditionLettering edition={edition} className="block" />
     </span>
   );
 }
@@ -115,12 +117,8 @@ function EditionCard({ writeUp, designs }: { writeUp: EditionWriteUp; designs: S
       />
       {/* The owner's "COMP | Elbow Wraps", stacked so every card's title lines up at any width. */}
       <h3>
-        <span
-          className="block font-paint text-[44px] leading-none tracking-wide md:text-[52px]"
-          style={{ color: colour, textShadow: `0 0 24px ${colour}66` }}
-        >
-          {label}
-        </span>
+        <span className="sr-only">{label}</span>
+        <EditionLabel edition={writeUp.edition} className="text-[40px] md:text-[46px]" />
         <span className="sr-only"> | </span>
         <span className="mt-2 block text-[24px] leading-tight md:text-[28px]">{category.name}</span>
       </h3>
@@ -182,9 +180,8 @@ export function EditionDetails({ writeUp }: { writeUp: EditionWriteUp }) {
   return (
     <div className="mt-9 border-t border-paper/10 pt-7" data-testid="details-edition">
       <h2 className="flex items-center gap-3 text-xl">
-        <span className="font-paint text-2xl tracking-wide" style={{ color: colour }}>
-          {label}
-        </span>
+        <span className="sr-only">{label}</span>
+        <EditionLabel edition={writeUp.edition} className="text-[28px]" />
         edition
       </h2>
       <p className="mt-3 font-bold">{writeUp.headline}</p>
